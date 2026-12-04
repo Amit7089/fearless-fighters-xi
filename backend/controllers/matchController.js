@@ -223,3 +223,74 @@ export const deleteMatch = async (req, res) => {
     });
   }
 };
+
+
+export const getPublicLiveMatches = async (req, res) => {
+  try {
+    const matches = await Match.find({
+      isPublicLiveScore: true,
+      status: { $ne: "Completed" },
+    }).sort({ date: 1, createdAt: -1 });
+
+    return res.status(200).json({
+      success: true,
+      matches,
+    });
+  } catch (error) {
+    console.error("Public live matches error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch public live matches.",
+    });
+  }
+};
+
+export const setPublicLiveScore = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { isPublicLiveScore } = req.body;
+
+    if (typeof isPublicLiveScore !== "boolean") {
+      return res.status(400).json({
+        success: false,
+        message: "isPublicLiveScore must be true or false.",
+      });
+    }
+
+    const match = await Match.findById(id);
+
+    if (!match) {
+      return res.status(404).json({
+        success: false,
+        message: "Match not found.",
+      });
+    }
+
+    if (match.status === "Completed" && isPublicLiveScore) {
+      return res.status(400).json({
+        success: false,
+        message: "Completed match cannot be made public.",
+      });
+    }
+
+    match.isPublicLiveScore = isPublicLiveScore;
+    await match.save();
+
+    return res.status(200).json({
+      success: true,
+      message: isPublicLiveScore
+        ? "Public Live Score enabled."
+        : "Public Live Score disabled.",
+      match,
+    });
+  } catch (error) {
+    console.error("Public live score permission error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to update Live Score permission.",
+    });
+  }
+};
+

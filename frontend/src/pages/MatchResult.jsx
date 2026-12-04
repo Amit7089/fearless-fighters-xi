@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { Trophy, RefreshCw, AlertCircle } from "lucide-react";
@@ -6,11 +7,19 @@ const API_BASE = (
   import.meta.env.VITE_API_URL || "http://localhost:5000"
 ).replace(/\/$/, "");
 
-const oversText = (balls = 0) =>
-  `${Math.floor(Number(balls || 0) / 6)}.${Number(balls || 0) % 6}`;
+const oversText = (balls = 0) => {
+  const total = Number(balls || 0);
+  return `${Math.floor(total / 6)}.${total % 6}`;
+};
 
 const getRunRate = (runs, balls) =>
-  balls ? ((Number(runs || 0) * 6) / Number(balls)).toFixed(2) : "0.00";
+  balls
+    ? ((Number(runs || 0) * 6) / Number(balls)).toFixed(2)
+    : "0.00";
+
+// ==========================================
+// SCORE TABLE
+// ==========================================
 
 function ScoreTable({ innings }) {
   const batsmen = innings.batsmen || [];
@@ -24,10 +33,15 @@ function ScoreTable({ innings }) {
 
   return (
     <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#11141c]">
+
+      {/* Header */}
       <div className="border-b border-white/10 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-black">{innings.battingTeam}</h2>
+            <h2 className="text-lg font-black">
+              {innings.battingTeam}
+            </h2>
+
             <p className="mt-1 text-xs text-gray-500">
               Batting Scorecard
             </p>
@@ -37,6 +51,7 @@ function ScoreTable({ innings }) {
             <p className="text-3xl font-black">
               {innings.score || 0}/{innings.wickets || 0}
             </p>
+
             <p className="text-xs text-gray-400">
               {oversText(innings.legalBalls)} Overs
             </p>
@@ -44,6 +59,7 @@ function ScoreTable({ innings }) {
         </div>
       </div>
 
+      {/* Batting */}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-left text-xs">
           <thead className="bg-white/[0.04] text-gray-500">
@@ -66,23 +82,46 @@ function ScoreTable({ innings }) {
                 >
                   <td className="p-3 font-bold text-white">
                     {batter.name}
+                    {batter.isOut && (
+                      <span className="ml-2 text-red-400">
+                        Out
+                      </span>
+                    )}
                   </td>
+
                   <td className="p-3 text-right font-black">
                     {batter.runs || 0}
                   </td>
-                  <td className="p-3 text-right">{batter.balls || 0}</td>
-                  <td className="p-3 text-right">{batter.fours || 0}</td>
-                  <td className="p-3 text-right">{batter.sixes || 0}</td>
+
+                  <td className="p-3 text-right">
+                    {batter.balls || 0}
+                  </td>
+
+                  <td className="p-3 text-right">
+                    {batter.fours || 0}
+                  </td>
+
+                  <td className="p-3 text-right">
+                    {batter.sixes || 0}
+                  </td>
+
                   <td className="p-3 text-right">
                     {batter.balls
-                      ? ((batter.runs / batter.balls) * 100).toFixed(1)
+                      ? (
+                          (Number(batter.runs || 0) /
+                            Number(batter.balls)) *
+                          100
+                        ).toFixed(1)
                       : "0.0"}
                   </td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan="6" className="p-4 text-center text-gray-500">
+                <td
+                  colSpan="6"
+                  className="p-4 text-center text-gray-500"
+                >
                   Batting details available nahi hain.
                 </td>
               </tr>
@@ -91,6 +130,7 @@ function ScoreTable({ innings }) {
         </table>
       </div>
 
+      {/* Extras */}
       <div className="border-t border-white/10 p-4">
         <p className="mb-3 text-xs font-bold uppercase tracking-wider text-gray-500">
           Extras
@@ -109,8 +149,11 @@ function ScoreTable({ innings }) {
         </div>
       </div>
 
+      {/* Bowling */}
       <div className="border-t border-white/10 p-4">
-        <h3 className="mb-3 text-sm font-black">Bowling Scorecard</h3>
+        <h3 className="mb-3 text-sm font-black">
+          Bowling Scorecard
+        </h3>
 
         <div className="overflow-x-auto">
           <table className="w-full min-w-[450px] text-left text-xs">
@@ -131,24 +174,36 @@ function ScoreTable({ innings }) {
                     key={`${bowler.name}-${index}`}
                     className="border-t border-white/5"
                   >
-                    <td className="p-3 font-bold">{bowler.name}</td>
+                    <td className="p-3 font-bold">
+                      {bowler.name}
+                    </td>
+
                     <td className="p-3 text-right">
                       {oversText(bowler.legalBalls)}
                     </td>
+
                     <td className="p-3 text-right">
                       {bowler.runsConceded || 0}
                     </td>
+
                     <td className="p-3 text-right">
                       {bowler.wickets || 0}
                     </td>
+
                     <td className="p-3 text-right">
-                      {getRunRate(bowler.runsConceded, bowler.legalBalls)}
+                      {getRunRate(
+                        bowler.runsConceded,
+                        bowler.legalBalls
+                      )}
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan="5" className="p-4 text-center text-gray-500">
+                  <td
+                    colSpan="5"
+                    className="p-4 text-center text-gray-500"
+                  >
                     Bowling details available nahi hain.
                   </td>
                 </tr>
@@ -158,9 +213,12 @@ function ScoreTable({ innings }) {
         </div>
       </div>
 
+      {/* Fall of wickets */}
       {!!innings.fallOfWickets?.length && (
         <div className="border-t border-white/10 p-4">
-          <h3 className="mb-3 text-sm font-black">Fall of Wickets</h3>
+          <h3 className="mb-3 text-sm font-black">
+            Fall of Wickets
+          </h3>
 
           <div className="flex flex-wrap gap-2">
             {innings.fallOfWickets.map((item, index) => (
@@ -168,8 +226,11 @@ function ScoreTable({ innings }) {
                 key={index}
                 className="rounded-lg bg-white/[0.05] px-3 py-2 text-xs text-gray-300"
               >
-                {item.player || item.batter || `Wicket ${index + 1}`} —{" "}
-                {item.score ?? "—"} ({item.over || item.overs || ""})
+                {item.player ||
+                  item.batter ||
+                  `Wicket ${index + 1}`}{" "}
+                — {item.score ?? "—"} (
+                {item.over || item.overs || ""})
               </span>
             ))}
           </div>
@@ -178,6 +239,10 @@ function ScoreTable({ innings }) {
     </section>
   );
 }
+
+// ==========================================
+// MATCH RESULT PAGE
+// ==========================================
 
 export default function MatchResult() {
   const { matchId } = useParams();
@@ -195,42 +260,50 @@ export default function MatchResult() {
         setLoading(true);
         setError("");
 
-        const [scoreResponse, matchResponse] = await Promise.all([
-          fetch(`${API_BASE}/api/live-score/${encodeURIComponent(matchId)}`),
-          fetch(`${API_BASE}/api/matches`),
-        ]);
-
-        if (!scoreResponse.ok) {
-          throw new Error("Match result load nahi ho paya.");
+        if (!matchId) {
+          throw new Error("Match ID nahi mila.");
         }
 
-        const scoreJson = await scoreResponse.json();
-        const matchJson = matchResponse.ok
-          ? await matchResponse.json()
-          : [];
-
-        const scoreData = scoreJson.data ?? scoreJson;
-
-        const matchList = Array.isArray(matchJson)
-          ? matchJson
-          : matchJson.matches || matchJson.data || [];
-
-        const selectedMatch = matchList.find(
-          (item) => String(item._id || item.id) === String(matchId)
+        // Public API: No admin token required
+        const response = await fetch(
+          `${API_BASE}/api/live-score/public/${encodeURIComponent(
+            matchId
+          )}`
         );
+
+        const json = await response.json().catch(() => ({}));
+
+        if (!response.ok) {
+          throw new Error(
+            json.message || "Match result load nahi ho paya."
+          );
+        }
+
+        if (!json.success || !json.liveScore) {
+          throw new Error(
+            json.message || "Match scorecard available nahi hai."
+          );
+        }
 
         if (!mounted) return;
 
-        setScore(scoreData);
-        setMatch(selectedMatch || null);
+        // Backend response:
+        // { success, message, match, liveScore }
+        setScore(json.liveScore);
+        setMatch(json.match || null);
 
-        if (scoreData.status !== "Completed") {
-          setError("Yeh match abhi officially complete nahi hua hai.");
-        }
       } catch (err) {
-        if (mounted) setError(err.message);
+        if (mounted) {
+          setError(
+            err.message || "Match result load nahi ho paya."
+          );
+          setScore(null);
+          setMatch(null);
+        }
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          setLoading(false);
+        }
       }
     };
 
@@ -241,41 +314,79 @@ export default function MatchResult() {
     };
   }, [matchId]);
 
+  // ==========================================
+  // LOADING
+  // ==========================================
+
   if (loading) {
     return (
-      <div className="min-h-[60vh] flex items-center justify-center text-gray-400">
+      <div className="flex min-h-[60vh] items-center justify-center text-gray-400">
         <RefreshCw className="mr-2 animate-spin" />
         Result loading...
       </div>
     );
   }
 
+  // ==========================================
+  // ERROR
+  // ==========================================
+
   if (!score) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-20 text-center text-white">
-        <AlertCircle className="mx-auto mb-3 text-red-400" size={36} />
-        <h2 className="text-xl font-black">Result nahi mila</h2>
-        <p className="mt-2 text-sm text-gray-400">{error}</p>
-        <Link
-          to="/matches"
-          className="mt-6 inline-block rounded-xl bg-red-600 px-5 py-3 text-sm font-bold"
+        <AlertCircle
+          className="mx-auto mb-3 text-red-400"
+          size={36}
+        />
+
+        <h2 className="text-xl font-black">
+          Result nahi mila
+        </h2>
+
+        <p className="mt-2 text-sm text-gray-400">
+          {error}
+        </p>
+
+        <button
+          onClick={() => window.location.reload()}
+          className="mt-5 rounded-xl border border-white/10 px-5 py-3 text-sm font-bold hover:bg-white/10"
         >
-          Back to Matches
-        </Link>
+          Try Again
+        </button>
+
+        <div>
+          <Link
+            to="/matches"
+            className="mt-4 inline-block rounded-xl bg-red-600 px-5 py-3 text-sm font-bold"
+          >
+            Back to Matches
+          </Link>
+        </div>
       </div>
     );
   }
 
+  // ==========================================
+  // RESULT CALCULATION
+  // ==========================================
+
   const innings = score.innings || [];
+
   const firstInnings = innings[0];
   const secondInnings = innings[1];
 
   const firstScore = Number(firstInnings?.score || 0);
   const secondScore = Number(secondInnings?.score || 0);
 
-  let resultText = "Match result unavailable";
+  const isCompleted =
+    score.status === "Completed" ||
+    match?.status === "Completed";
 
-  if (score.status === "Completed" && firstInnings && secondInnings) {
+  let resultText = isCompleted
+    ? "Match completed"
+    : "Match in progress";
+
+  if (isCompleted && firstInnings && secondInnings) {
     if (firstScore > secondScore) {
       resultText = `${firstInnings.battingTeam} won by ${
         firstScore - secondScore
@@ -289,9 +400,15 @@ export default function MatchResult() {
     }
   }
 
+  // ==========================================
+  // PAGE UI
+  // ==========================================
+
   return (
     <div className="min-h-screen bg-[#080a0f] px-3 py-8 text-white sm:px-6">
       <div className="mx-auto max-w-5xl">
+
+        {/* Match Heading */}
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/10 text-amber-300">
             <Trophy size={32} />
@@ -304,7 +421,9 @@ export default function MatchResult() {
           <h1 className="mt-2 text-3xl font-black sm:text-4xl">
             {match?.opponent
               ? `Fearless Fighters XI vs ${match.opponent}`
-              : "Fearless Fighters XI"}
+              : `${score.team || "Fearless Fighters XI"} vs ${
+                  score.opponent || "Opponent"
+                }`}
           </h1>
 
           <p className="mt-2 text-sm text-gray-500">
@@ -313,16 +432,17 @@ export default function MatchResult() {
           </p>
         </div>
 
+        {/* Match Summary */}
         <section className="mb-6 rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-[#14251f] to-[#11141c] p-5 text-center sm:p-8">
           <p className="text-xs font-black uppercase tracking-widest text-emerald-300">
-            {score.status === "Completed" ? "Match Completed" : "Match Status"}
+            {isCompleted ? "Match Completed" : score.status}
           </p>
 
           <h2 className="mt-3 text-xl font-black sm:text-2xl">
-            {score.status === "Completed" ? resultText : error}
+            {resultText}
           </h2>
 
-          <div className="mt-6 grid grid-cols-2 gap-3">
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {innings.map((item, index) => (
               <div
                 key={index}
@@ -331,9 +451,11 @@ export default function MatchResult() {
                 <p className="text-xs font-bold text-gray-400">
                   {item.battingTeam || `Innings ${index + 1}`}
                 </p>
+
                 <p className="mt-2 text-3xl font-black">
                   {item.score || 0}/{item.wickets || 0}
                 </p>
+
                 <p className="mt-1 text-xs text-gray-400">
                   {oversText(item.legalBalls)} Overs
                 </p>
@@ -342,24 +464,36 @@ export default function MatchResult() {
           </div>
         </section>
 
+        {/* Full Scorecard */}
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-xl font-black">Full Scorecard</h2>
+          <h2 className="text-xl font-black">
+            Full Scorecard
+          </h2>
+
           <span className="text-xs text-gray-500">
             {innings.length} Innings
           </span>
         </div>
 
         <div className="space-y-5">
-          {innings.map((item, index) => (
-            <div key={index}>
-              <div className="mb-2 text-xs font-black uppercase tracking-widest text-red-400">
-                Innings {index + 1}
+          {innings.length ? (
+            innings.map((item, index) => (
+              <div key={index}>
+                <div className="mb-2 text-xs font-black uppercase tracking-widest text-red-400">
+                  Innings {index + 1}
+                </div>
+
+                <ScoreTable innings={item} />
               </div>
-              <ScoreTable innings={item} />
-            </div>
-          ))}
+            ))
+          ) : (
+            <p className="rounded-xl border border-white/10 p-5 text-center text-gray-400">
+              Scorecard abhi available nahi hai.
+            </p>
+          )}
         </div>
 
+        {/* Navigation */}
         <div className="mt-8 flex flex-wrap justify-center gap-3">
           <Link
             to="/matches"

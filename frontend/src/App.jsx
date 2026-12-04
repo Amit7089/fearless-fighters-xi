@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 // Components
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
+import AdminProtectedRoute from "./components/AdminProtectedRoute";
 
 // Pages
 import Home from "./pages/Home";
@@ -14,6 +15,9 @@ import LiveScore from "./pages/LiveScore";
 import PublicTournaments from "./pages/PublicTournaments";
 import TeamRegistration from "./pages/TeamRegistration";
 import MatchResult from "./pages/MatchResult";
+import AdminLogin from "./pages/AdminLogin";
+import PublicLiveScore from "./pages/PublicLiveScore";
+import PublicLiveScoreDetails from "./pages/PublicLiveScoreDetails";
 
 // Admin Pages
 import AdminDashboard from "./pages/AdminDashboard";
@@ -27,9 +31,7 @@ function WebsiteLayout({ children }) {
   return (
     <div className="min-h-screen bg-[#08090d] text-white">
       <Navbar />
-
       <main>{children}</main>
-
       <Footer />
     </div>
   );
@@ -60,7 +62,7 @@ function App() {
           }
         />
 
-        {/* INDIVIDUAL PLAYER PROFILE */}
+        {/* PLAYER PROFILE */}
         <Route
           path="/players/:id"
           element={
@@ -70,7 +72,7 @@ function App() {
           }
         />
 
-        {/* MATCHES PAGE */}
+        {/* MATCHES */}
         <Route
           path="/matches"
           element={
@@ -80,16 +82,26 @@ function App() {
           }
         />
 
-        {/* LIVE SCORE PAGE */}
+        {/* PUBLIC LIVE SCORE */}
         <Route
           path="/live-score"
           element={
             <WebsiteLayout>
-              <LiveScore />
+              <PublicLiveScore />
             </WebsiteLayout>
           }
         />
-        {/* MATCH RESULT PAGE */}
+        {/* PUBLIC LIVE SCORE DETAILS */}
+        <Route
+          path="/live-score/:matchId"
+          element={
+            <WebsiteLayout>
+              <PublicLiveScoreDetails />
+            </WebsiteLayout>
+          }
+        />
+
+        {/* MATCH RESULT */}
         <Route
           path="/match-result/:matchId"
           element={
@@ -99,7 +111,7 @@ function App() {
           }
         />
 
-        {/* TOURNAMENTS PAGE */}
+        {/* TOURNAMENTS */}
         <Route
           path="/tournaments"
           element={
@@ -109,7 +121,7 @@ function App() {
           }
         />
 
-        {/* GALLERY PAGE */}
+        {/* GALLERY */}
         <Route
           path="/gallery"
           element={
@@ -119,18 +131,10 @@ function App() {
           }
         />
 
-        {/* LOGIN PAGE */}
-        <Route
-          path="/login"
-          element={
-            <ComingSoon
-              title="Player Login"
-              subtitle="Player login page coming soon."
-            />
-          }
-        />
+        {/* PLAYER LOGIN */}
+        <Route path="/login" element={<AdminLogin />} />
 
-        {/* REGISTER PAGE */}
+        {/* REGISTER */}
         <Route
           path="/register"
           element={
@@ -141,48 +145,64 @@ function App() {
           }
         />
 
-        {/* ADMIN DASHBOARD */}
-        <Route
-          path="/admin"
-          element={
-            <WebsiteLayout>
-              <AdminDashboard />
-            </WebsiteLayout>
-          }
-        />
+        {/* ADMIN LOGIN */}
+        <Route path="/admin/login" element={<AdminLogin />} />
 
-        {/* PLAYER MANAGEMENT */}
-        <Route path="/admin/players" element={<PlayerManagement />} />
+        {/* PROTECTED ADMIN ROUTES */}
+        <Route element={<AdminProtectedRoute />}>
+          <Route
+            path="/admin"
+            element={
+              <WebsiteLayout>
+                <AdminDashboard />
+              </WebsiteLayout>
+            }
+          />
 
-        {/* PLAYING XI SELECTION */}
-        <Route
-          path="/admin/playing-xi"
-          element={
-            <WebsiteLayout>
-              <PlayingXI />
-            </WebsiteLayout>
-          }
-        />
-        <Route
-          path="/admin/tournaments"
-          element={
-            <WebsiteLayout>
-              <TournamentManagement />
-            </WebsiteLayout>
-          }
-        />
-        <Route
-          path="/admin/matches"
-          element={
-            <WebsiteLayout>
-              <MatchFixtures />
-            </WebsiteLayout>
-          }
-        />
+          <Route path="/admin/players" element={<PlayerManagement />} />
+
+          <Route
+            path="/admin/playing-xi"
+            element={
+              <WebsiteLayout>
+                <PlayingXI />
+              </WebsiteLayout>
+            }
+          />
+
+          <Route
+            path="/admin/tournaments"
+            element={
+              <WebsiteLayout>
+                <TournamentManagement />
+              </WebsiteLayout>
+            }
+          />
+
+          <Route
+            path="/admin/matches"
+            element={
+              <WebsiteLayout>
+                <MatchFixtures />
+              </WebsiteLayout>
+            }
+          />
+
+          {/* ADMIN SCORING CONTROL ROOM */}
+          <Route
+            path="/admin/live-scoring"
+            element={
+              <WebsiteLayout>
+                <LiveScore />
+              </WebsiteLayout>
+            }
+          />
+        </Route>
+
         {/* OPPONENT TEAM REGISTRATION */}
         <Route path="/team-register/:token" element={<TeamRegistration />} />
 
-        {/* 404 PAGE */}
+        {/* 404 */}
         <Route
           path="*"
           element={

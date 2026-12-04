@@ -3,6 +3,7 @@ import express from "express";
 
 import {
   getLiveScore,
+  getPublicLiveScore,
   startLiveScore,
   addDelivery,
   changeBowler,
@@ -13,33 +14,22 @@ import {
   completeLiveMatch,
 } from "../controllers/liveScoreController.js";
 
+import adminAuth from "../middleware/adminAuth.js";
+
 const router = express.Router();
 
-// Get score of a match
-router.get("/:matchId", getLiveScore);
+// PUBLIC ROUTE
+router.get("/public/:matchId", getPublicLiveScore);
 
-// Start live scoring
-router.post("/start", startLiveScore);
-
-// Add ball-by-ball delivery
-router.post("/:matchId/delivery", addDelivery);
-
-// Change bowler after an over
-router.patch("/:matchId/bowler", changeBowler);
-
-// Undo last delivery
-router.post("/:matchId/undo", undoLastDelivery);
-
-// Pause or resume scoring
-router.patch("/:matchId/status", updateScoringStatus);
-
-// Finish current innings
-router.patch("/:matchId/finish-innings", finishInnings);
-
-// Start next innings
-router.post("/:matchId/next-innings", startNextInnings);
-
-// Complete match
-router.patch("/:matchId/complete", completeLiveMatch);
+// ADMIN ROUTES
+router.get("/:matchId", adminAuth, getLiveScore);
+router.post("/start", adminAuth, startLiveScore);
+router.post("/:matchId/delivery", adminAuth, addDelivery);
+router.patch("/:matchId/bowler", adminAuth, changeBowler);
+router.post("/:matchId/undo", adminAuth, undoLastDelivery);
+router.patch("/:matchId/status", adminAuth, updateScoringStatus);
+router.patch("/:matchId/finish-innings", adminAuth, finishInnings);
+router.post("/:matchId/next-innings", adminAuth, startNextInnings);
+router.patch("/:matchId/complete", adminAuth, completeLiveMatch);
 
 export default router;

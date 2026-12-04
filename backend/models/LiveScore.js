@@ -288,7 +288,7 @@ const liveScoreSchema = new mongoose.Schema(
 
     format: {
       type: String,
-      enum: ["T10", "T20", "ODI", "Test"],
+      enum: ["T6", "T8", "T10", "T12", "T20", "ODI", "Test"],
       default: "T20",
     },
 

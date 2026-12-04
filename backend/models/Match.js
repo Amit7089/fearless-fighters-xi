@@ -23,11 +23,10 @@ const matchSchema = new mongoose.Schema(
       default: "",
       trim: true,
     },
-
     format: {
       type: String,
-      enum: ["T10", "T20", "ODI", "Test"],
-      default: "T20",
+      enum: ["T6", "T8", "T10", "T12", "T20", "ODI", "Test"],
+      default: "T8",
     },
 
     status: {
@@ -35,6 +34,10 @@ const matchSchema = new mongoose.Schema(
       enum: ["Upcoming", "Live", "Completed"],
       default: "Upcoming",
     },
+    isPublicLiveScore: {
+  type: Boolean,
+  default: false,
+},
 
     scorer: {
       type: String,

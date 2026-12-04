@@ -23,6 +23,8 @@ import {
   AlertCircle,
   Link2,
   Copy,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -47,12 +49,25 @@ const statusStyles = {
   Completed: "bg-emerald-500/10 text-emerald-300 border-emerald-500/20",
 };
 
+const getAdminHeaders = () => {
+  const token = localStorage.getItem("adminToken");
+
+  return {
+    "Content-Type": "application/json",
+    Authorization: `Bearer ${token}`,
+  };
+};
+
 const navigation = [
   { label: "Dashboard", path: "/admin", icon: LayoutDashboard },
   { label: "Match Management", path: "/admin/matches", icon: CalendarDays },
   { label: "Player Management", path: "/admin/players", icon: Users },
   { label: "Playing XI", path: "/admin/playing-xi", icon: Target },
-  { label: "Live Scoring", path: "/live-score", icon: Radio },
+  {
+    label: "Live Scoring",
+    path: "/admin/live-scoring",
+    icon: Radio,
+  },
   { label: "Tournaments", path: "/admin/tournaments", icon: Trophy },
   { label: "Fixtures & Results", path: "/admin/matches", icon: ClipboardList },
 ];
@@ -70,6 +85,7 @@ function normalizeMatch(match) {
     format: match.format || "T20",
     status: match.status || "Upcoming",
     scorer: match.scorer || "",
+    isPublicLiveScore: Boolean(match.isPublicLiveScore),
   };
 }
 
@@ -110,6 +126,9 @@ export default function AdminDashboard() {
   const [loadingSubmissionsId, setLoadingSubmissionsId] = useState("");
   const [updatingSubmissionId, setUpdatingSubmissionId] = useState("");
 
+  // Public Live Score permission state
+  const [updatingPublicScoreId, setUpdatingPublicScoreId] = useState("");
+
   // Notification
   const showMessage = (text) => {
     setMessage(text);
@@ -121,7 +140,10 @@ export default function AdminDashboard() {
       setLoading(true);
       setApiError("");
 
-      const response = await fetch(`${API_BASE}/api/matches`);
+      const response = await fetch(`${API_BASE}/api/matches`, {
+        headers: getAdminHeaders(),
+      });
+
       const result = await response.json();
 
       if (!response.ok) {
@@ -153,7 +175,7 @@ export default function AdminDashboard() {
       live: matches.filter((match) => match.status === "Live").length,
       completed: matches.filter((match) => match.status === "Completed").length,
     }),
-    [matches]
+    [matches],
   );
 
   // Search and Filter
@@ -187,8 +209,12 @@ export default function AdminDashboard() {
       venue: match.venue || "",
       format: match.format || "T20",
       scorer: match.scorer || "",
-      battingXI: Array.isArray(match.battingXI) ? match.battingXI.join(", ") : "",
-      bowlingXI: Array.isArray(match.bowlingXI) ? match.bowlingXI.join(", ") : "",
+      battingXI: Array.isArray(match.battingXI)
+        ? match.battingXI.join(", ")
+        : "",
+      bowlingXI: Array.isArray(match.bowlingXI)
+        ? match.bowlingXI.join(", ")
+        : "",
     });
 
     setMessage("");
@@ -225,13 +251,14 @@ export default function AdminDashboard() {
       setMessage("");
 
       const isEditing = Boolean(editingId);
+
       const url = isEditing
         ? `${API_BASE}/api/matches/${encodeURIComponent(editingId)}`
         : `${API_BASE}/api/matches`;
 
       const response = await fetch(url, {
         method: isEditing ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAdminHeaders(),
         body: JSON.stringify(matchData),
       });
 
@@ -250,7 +277,7 @@ export default function AdminDashboard() {
       showMessage(
         isEditing
           ? "Match details updated successfully."
-          : "New match created successfully."
+          : "New match created successfully.",
       );
     } catch (error) {
       console.error("Save Match Error:", error);
@@ -270,9 +297,14 @@ export default function AdminDashboard() {
         `${API_BASE}/api/matches/${encodeURIComponent(id)}`,
         {
           method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ status }),
-        }
+          headers: getAdminHeaders(),
+          body: JSON.stringify({
+            status,
+            ...(status === "Completed"
+              ? { isPublicLiveScore: false }
+              : {}),
+          }),
+        },
       );
 
       const result = await response.json();
@@ -282,7 +314,12 @@ export default function AdminDashboard() {
       }
 
       await fetchMatches();
-      showMessage(`Match status changed to ${status}.`);
+
+      showMessage(
+        status === "Completed"
+          ? "Match completed. Public Live Score is now OFF."
+          : `Match status changed to ${status}.`,
+      );
     } catch (error) {
       console.error("Update Status Error:", error);
       showMessage(error.message || "Status update failed.");
@@ -291,10 +328,57 @@ export default function AdminDashboard() {
     }
   };
 
+  // Public Live Score ON / OFF
+  const togglePublicLiveScore = async (match) => {
+    if (match.status === "Completed") {
+      showMessage("Completed match का Live Score public नहीं किया जा सकता।");
+      return;
+    }
+
+    const nextValue = !match.isPublicLiveScore;
+
+    try {
+      setUpdatingPublicScoreId(match.id);
+      setMessage("");
+
+      const response = await fetch(
+        `${API_BASE}/api/matches/${encodeURIComponent(match.id)}`,
+        {
+          method: "PUT",
+          headers: getAdminHeaders(),
+          body: JSON.stringify({
+            isPublicLiveScore: nextValue,
+          }),
+        },
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Public Live Score permission update नहीं हुई।",
+        );
+      }
+
+      await fetchMatches();
+
+      showMessage(
+        nextValue
+          ? "Public Live Score is now ON."
+          : "Public Live Score is now OFF.",
+      );
+    } catch (error) {
+      console.error("Public Live Score Error:", error);
+      showMessage(error.message || "Permission update failed.");
+    } finally {
+      setUpdatingPublicScoreId("");
+    }
+  };
+
   // Delete Match
   const deleteMatch = async (id) => {
     const confirmed = window.confirm(
-      "Are you sure you want to delete this match?"
+      "Are you sure you want to delete this match?",
     );
 
     if (!confirmed) return;
@@ -305,7 +389,10 @@ export default function AdminDashboard() {
 
       const response = await fetch(
         `${API_BASE}/api/matches/${encodeURIComponent(id)}`,
-        { method: "DELETE" }
+        {
+          method: "DELETE",
+          headers: getAdminHeaders(),
+        },
       );
 
       const result = await response.json();
@@ -347,28 +434,22 @@ export default function AdminDashboard() {
         `${API_BASE}/api/opponent-teams/invite/${encodeURIComponent(matchId)}`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-        }
+          headers: getAdminHeaders(),
+        },
       );
 
       const result = await response.json();
 
       if (!response.ok) {
         throw new Error(
-          result.message || "Registration link generate नहीं हुआ।"
+          result.message || "Registration link generate नहीं हुआ।",
         );
       }
 
       const invite =
-        result.invite ||
-        result.data?.invite ||
-        result.data ||
-        result;
+        result.invite || result.data?.invite || result.data || result;
 
-      const token =
-        invite.token ||
-        invite.registrationToken ||
-        result.token;
+      const token = invite.token || invite.registrationToken || result.token;
 
       const link =
         invite.inviteLink ||
@@ -378,14 +459,12 @@ export default function AdminDashboard() {
         invite.link ||
         result.inviteLink ||
         result.registrationLink ||
-        (token
-          ? `${window.location.origin}/team-register/${token}`
-          : "");
+        (token ? `${window.location.origin}/team-register/${token}` : "");
 
       if (!link) {
         console.error("Invite API response:", result);
         throw new Error(
-          "Backend response में registration link नहीं मिला। Controller का response check करना होगा।"
+          "Backend response में registration link नहीं मिला। Controller का response check करना होगा।",
         );
       }
 
@@ -420,8 +499,12 @@ export default function AdminDashboard() {
       setLoadingSubmissionsId(matchId);
 
       const response = await fetch(
-        `${API_BASE}/api/opponent-teams/match/${encodeURIComponent(matchId)}`
+        `${API_BASE}/api/opponent-teams/match/${encodeURIComponent(matchId)}`,
+        {
+          headers: getAdminHeaders(),
+        },
       );
+
       const result = await response.json();
 
       if (!response.ok) {
@@ -458,7 +541,7 @@ export default function AdminDashboard() {
   // Approve / reject opponent team
   const updateOpponentSubmission = async (submissionId, matchId, status) => {
     const confirmed = window.confirm(
-      `Kya aap is team ko ${status} karna chahte hain?`
+      `Kya aap is team ko ${status} karna chahte hain?`,
     );
 
     if (!confirmed) return;
@@ -470,9 +553,9 @@ export default function AdminDashboard() {
         `${API_BASE}/api/opponent-teams/${encodeURIComponent(submissionId)}/status`,
         {
           method: "PATCH",
-          headers: { "Content-Type": "application/json" },
+          headers: getAdminHeaders(),
           body: JSON.stringify({ status }),
-        }
+        },
       );
 
       const result = await response.json();
@@ -484,7 +567,7 @@ export default function AdminDashboard() {
       showMessage(
         status === "Approved"
           ? "Opponent team approved successfully!"
-          : "Opponent team rejected successfully!"
+          : "Opponent team rejected successfully!",
       );
 
       await fetchOpponentSubmissions(matchId);
@@ -527,7 +610,7 @@ export default function AdminDashboard() {
       title: "Live Scoring",
       description: "Open the live score console",
       icon: Radio,
-      path: "/live-score",
+      path: "/admin/live-scoring",
       color: "text-green-400",
       bg: "bg-green-500/10",
     },
@@ -787,11 +870,7 @@ export default function AdminDashboard() {
                   "group rounded-2xl border border-white/10 bg-[#11141c] p-4 text-left transition hover:-translate-y-1 hover:border-red-500/30 hover:bg-[#151923]";
 
                 return item.path ? (
-                  <Link
-                    key={item.title}
-                    to={item.path}
-                    className={className}
-                  >
+                  <Link key={item.title} to={item.path} className={className}>
                     {content}
                   </Link>
                 ) : (
@@ -862,10 +941,7 @@ export default function AdminDashboard() {
                 </div>
               ) : filteredMatches.length === 0 ? (
                 <div className="py-12 text-center">
-                  <ClipboardList
-                    size={32}
-                    className="mx-auto text-gray-600"
-                  />
+                  <ClipboardList size={32} className="mx-auto text-gray-600" />
                   <p className="mt-3 font-bold text-gray-300">
                     No matches found
                   </p>
@@ -952,6 +1028,7 @@ export default function AdminDashboard() {
                       </div>
                     </div>
 
+                    {/* MATCH ACTIONS */}
                     <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-3">
                       <div className="flex flex-wrap gap-2">
                         {["Upcoming", "Live", "Completed"].map((status) => (
@@ -959,22 +1036,21 @@ export default function AdminDashboard() {
                             key={status}
                             onClick={() => updateStatus(match.id, status)}
                             disabled={
-                              updatingId === match.id ||
-                              match.status === status
+                              updatingId === match.id || match.status === status
                             }
                             className={`rounded-lg border px-3 py-2 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                               status === "Upcoming"
                                 ? "border-amber-500/20 text-amber-300 hover:bg-amber-500/10"
                                 : status === "Live"
-                                ? "border-red-500/20 text-red-300 hover:bg-red-500/10"
-                                : "border-emerald-500/20 text-emerald-300 hover:bg-emerald-500/10"
+                                  ? "border-red-500/20 text-red-300 hover:bg-red-500/10"
+                                  : "border-emerald-500/20 text-emerald-300 hover:bg-emerald-500/10"
                             }`}
                           >
                             {updatingId === match.id
                               ? "Updating..."
                               : status === "Live"
-                              ? "Set Live"
-                              : status}
+                                ? "Set Live"
+                                : status}
                           </button>
                         ))}
                       </div>
@@ -982,7 +1058,7 @@ export default function AdminDashboard() {
                       <div className="flex flex-wrap gap-2">
                         <Link
                           to={`/admin/playing-xi?matchId=${encodeURIComponent(
-                            match.id
+                            match.id,
                           )}`}
                           className="flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-[10px] font-bold text-gray-300 hover:bg-white/5"
                         >
@@ -996,10 +1072,7 @@ export default function AdminDashboard() {
                           className="flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-[10px] font-bold text-red-300 hover:bg-red-500/20 disabled:opacity-50"
                         >
                           {generatingInviteId === match.id ? (
-                            <RefreshCw
-                              size={13}
-                              className="animate-spin"
-                            />
+                            <RefreshCw size={13} className="animate-spin" />
                           ) : (
                             <Link2 size={13} />
                           )}
@@ -1011,6 +1084,34 @@ export default function AdminDashboard() {
                         <span className="self-center text-[10px] text-gray-600">
                           ID: {match.id}
                         </span>
+
+                        {/* PUBLIC LIVE SCORE ON / OFF */}
+                        <button
+                          onClick={() => togglePublicLiveScore(match)}
+                          disabled={
+                            updatingPublicScoreId === match.id ||
+                            match.status === "Completed"
+                          }
+                          className={`flex items-center gap-1 rounded-lg border px-3 py-2 text-[10px] font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+                            match.isPublicLiveScore
+                              ? "border-green-500/30 bg-green-500/10 text-green-300 hover:bg-green-500/20"
+                              : "border-white/10 bg-white/5 text-gray-300 hover:bg-white/10"
+                          }`}
+                        >
+                          {updatingPublicScoreId === match.id ? (
+                            <RefreshCw size={13} className="animate-spin" />
+                          ) : match.isPublicLiveScore ? (
+                            <Eye size={13} />
+                          ) : (
+                            <EyeOff size={13} />
+                          )}
+
+                          {updatingPublicScoreId === match.id
+                            ? "Updating..."
+                            : match.isPublicLiveScore
+                              ? "Public Score ON"
+                              : "Public Score OFF"}
+                        </button>
                       </div>
                     </div>
 
@@ -1018,10 +1119,7 @@ export default function AdminDashboard() {
                     {inviteLinks[match.id] && (
                       <div className="mt-4 rounded-xl border border-green-500/20 bg-green-500/5 p-3">
                         <div className="mb-2 flex items-center gap-2">
-                          <CheckCircle2
-                            size={16}
-                            className="text-green-400"
-                          />
+                          <CheckCircle2 size={16} className="text-green-400" />
                           <p className="text-xs font-bold text-green-400">
                             Opponent Registration Link
                           </p>
@@ -1047,7 +1145,7 @@ export default function AdminDashboard() {
 
                           <a
                             href={`https://wa.me/?text=${encodeURIComponent(
-                              `Hello! Please register your team for our upcoming match with Fearless Fighters XI using this link: ${inviteLinks[match.id]}`
+                              `Hello! Please register your team for our upcoming match with Fearless Fighters XI using this link: ${inviteLinks[match.id]}`,
                             )}`}
                             target="_blank"
                             rel="noreferrer"
@@ -1118,8 +1216,8 @@ export default function AdminDashboard() {
                                       submission.status === "Approved"
                                         ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-300"
                                         : submission.status === "Rejected"
-                                        ? "border-red-500/20 bg-red-500/10 text-red-300"
-                                        : "border-amber-500/20 bg-amber-500/10 text-amber-300"
+                                          ? "border-red-500/20 bg-red-500/10 text-red-300"
+                                          : "border-amber-500/20 bg-amber-500/10 text-amber-300"
                                     }`}
                                   >
                                     {submission.status || "Pending"}
@@ -1167,7 +1265,7 @@ export default function AdminDashboard() {
                                         >
                                           {index + 1}. {player}
                                         </span>
-                                      )
+                                      ),
                                     )}
                                   </div>
                                 </div>
@@ -1179,7 +1277,7 @@ export default function AdminDashboard() {
                                         updateOpponentSubmission(
                                           submission._id,
                                           match.id,
-                                          "Approved"
+                                          "Approved",
                                         )
                                       }
                                       disabled={
@@ -1197,7 +1295,7 @@ export default function AdminDashboard() {
                                         updateOpponentSubmission(
                                           submission._id,
                                           match.id,
-                                          "Rejected"
+                                          "Rejected",
                                         )
                                       }
                                       disabled={
@@ -1243,8 +1341,7 @@ export default function AdminDashboard() {
           </p>
         </main>
       </div>
-
-      {/* CREATE / EDIT MODAL */}
+            {/* CREATE / EDIT MODAL */}
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-black/80 p-2 sm:items-center sm:p-5">
           <div className="my-auto max-h-[95vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#141822] p-4 shadow-2xl sm:p-6">
@@ -1268,6 +1365,7 @@ export default function AdminDashboard() {
             </div>
 
             <form onSubmit={handleSave} className="space-y-4">
+              {/* OPPONENT TEAM */}
               <div>
                 <label className="mb-2 block text-xs font-bold text-gray-400">
                   Opponent Team *
@@ -1286,6 +1384,7 @@ export default function AdminDashboard() {
                 />
               </div>
 
+              {/* DATE AND TIME */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-2 block text-xs font-bold text-gray-400">
@@ -1324,6 +1423,7 @@ export default function AdminDashboard() {
                 </div>
               </div>
 
+              {/* VENUE AND FORMAT */}
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-2 block text-xs font-bold text-gray-400">
@@ -1357,14 +1457,18 @@ export default function AdminDashboard() {
                     }
                     className="w-full rounded-xl border border-white/10 bg-[#090b10] px-4 py-3 text-sm outline-none focus:border-red-500"
                   >
-                    <option>T10</option>
-                    <option>T20</option>
-                    <option>ODI</option>
-                    <option>Test</option>
+                    <option value="T6">6 Over</option>
+                    <option value="T8">8 Over</option>
+                    <option value="T10">10 Over (T10)</option>
+                    <option value="T12">12 Over</option>
+                    <option value="T20">20 Over (T20)</option>
+                    <option value="ODI">ODI</option>
+                    <option value="Test">Test</option>
                   </select>
                 </div>
               </div>
 
+              {/* SCORER */}
               <div>
                 <label className="mb-2 block text-xs font-bold text-gray-400">
                   Assigned Scorer
@@ -1382,6 +1486,7 @@ export default function AdminDashboard() {
                 />
               </div>
 
+              {/* FEARLESS PLAYING XI */}
               <div>
                 <label className="mb-2 block text-xs font-bold text-gray-400">
                   Fearless Fighters XI — Playing XI
@@ -1399,10 +1504,12 @@ export default function AdminDashboard() {
                   className="w-full rounded-xl border border-white/10 bg-[#090b10] px-4 py-3 text-sm outline-none focus:border-red-500"
                 />
                 <p className="mt-1 text-[10px] text-gray-600">
-                  Player names comma-separated. आप Playing XI पेज से भी चयन कर सकते हैं।
+                  Player names comma-separated. आप Playing XI पेज से भी चयन कर
+                  सकते हैं।
                 </p>
               </div>
 
+              {/* OPPONENT PLAYING XI */}
               <div>
                 <label className="mb-2 block text-xs font-bold text-gray-400">
                   Opponent — Playing XI
@@ -1421,6 +1528,7 @@ export default function AdminDashboard() {
                 />
               </div>
 
+              {/* FORM BUTTONS */}
               <div className="flex flex-col-reverse gap-2 border-t border-white/10 pt-4 sm:flex-row sm:justify-end">
                 <button
                   type="button"
@@ -1436,17 +1544,12 @@ export default function AdminDashboard() {
                   disabled={saving}
                   className="flex items-center justify-center gap-2 rounded-xl bg-red-600 px-6 py-3 text-sm font-black hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {saving && (
-                    <RefreshCw
-                      size={16}
-                      className="animate-spin"
-                    />
-                  )}
+                  {saving && <RefreshCw size={16} className="animate-spin" />}
                   {saving
                     ? "Saving..."
                     : editingId
-                    ? "Save Changes"
-                    : "Create Match"}
+                      ? "Save Changes"
+                      : "Create Match"}
                 </button>
               </div>
             </form>

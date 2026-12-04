@@ -43,7 +43,10 @@ const clone = (value) =>
 
 const getMaxOvers = (format) => {
   const limits = {
+    T6: 6,
+    T8: 8,
     T10: 10,
+    T12: 12,
     T20: 20,
     ODI: 50,
     Test: null,
@@ -1619,6 +1622,7 @@ export const completeLiveMatch = async (req, res) => {
 
     await Match.findByIdAndUpdate(matchId, {
       status: "Completed",
+      isPublicLiveScore: false,
     });
 
     return res.status(200).json({
@@ -1635,3 +1639,73 @@ export const completeLiveMatch = async (req, res) => {
     });
   }
 };
+
+
+
+export const getPublicLiveScore = async (req, res) => {
+  try {
+    const { matchId } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(matchId)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid match ID.",
+      });
+    }
+
+    // Match fetch करें
+    const match = await Match.findById(matchId);
+
+    if (!match) {
+      return res.status(404).json({
+        success: false,
+        message: "Match not found.",
+      });
+    }
+
+    // Completed match का historical result public रहेगा।
+    // Live या Paused match के लिए Admin का Public Live Score ON होना जरूरी है।
+    const isCompleted = match.status === "Completed";
+
+    if (!isCompleted && !match.isPublicLiveScore) {
+      return res.status(403).json({
+        success: false,
+        message: "Public Live Score is currently disabled.",
+      });
+    }
+
+    // Saved score fetch करें
+    const liveScore = await LiveScore.findOne({ matchId });
+
+    if (!liveScore) {
+      return res.status(404).json({
+        success: false,
+        message: "Match scorecard not found.",
+      });
+    }
+
+    // पुराने records के Extras को deliveries से calculate करें।
+    const innings = liveScore.innings || [];
+
+    for (const inning of innings) {
+      inning.extras = calculateExtras(inning.balls || []);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Match result fetched successfully.",
+      match,
+      liveScore,
+    });
+
+  } catch (error) {
+    console.error("Public Live Score error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Failed to fetch match result.",
+      error: error.message,
+    });
+  }
+};
+

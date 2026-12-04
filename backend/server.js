@@ -10,6 +10,7 @@ import playingXIRoutes from "./routes/playingXIRoutes.js";
 import matchRoutes from "./routes/matchRoutes.js";
 import liveScoreRoutes from "./routes/liveScoreRoutes.js";
 import opponentTeamRoutes from "./routes/opponentTeamRoutes.js";
+import adminAuthRoutes from "./routes/adminAuthRoutes.js";
 
 dotenv.config();
 
@@ -32,6 +33,7 @@ app.use("/api/playing-xi", playingXIRoutes);
 app.use("/api/matches", matchRoutes);
 app.use("/api/live-score", liveScoreRoutes);
 app.use("/api/opponent-teams", opponentTeamRoutes);
+app.use("/api/admin/auth", adminAuthRoutes);
 
 // Home route
 app.get("/", (req, res) => {
