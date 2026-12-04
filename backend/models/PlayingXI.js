@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const playingXISchema = new mongoose.Schema(
@@ -10,30 +9,71 @@ const playingXISchema = new mongoose.Schema(
       trim: true,
     },
 
+    // Fearless Fighters XI - Player collection references
     selectedIds: [
       {
         type: mongoose.Schema.Types.ObjectId,
         ref: "Player",
-        required: true,
       },
     ],
 
     captain: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Player",
-      required: true,
     },
 
     viceCaptain: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Player",
-      required: true,
     },
 
     wicketkeeper: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Player",
-      required: true,
+    },
+
+    // Opponent XI - OpponentRoster subdocument IDs
+    opponentRosterSelectedIds: {
+      type: [String],
+      default: [],
+    },
+
+    opponentRosterCaptainId: {
+      type: String,
+      default: "",
+    },
+
+    opponentRosterViceCaptainId: {
+      type: String,
+      default: "",
+    },
+
+    opponentRosterWicketkeeperId: {
+      type: String,
+      default: "",
+    },
+
+    // Legacy fields - पुराने Player references सुरक्षित रहेंगे
+    opponentSelectedIds: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "Player",
+      },
+    ],
+
+    opponentCaptain: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Player",
+    },
+
+    opponentViceCaptain: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Player",
+    },
+
+    opponentWicketkeeper: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Player",
     },
 
     savedAt: {

@@ -5,6 +5,8 @@ import {
   getLiveScore,
   startLiveScore,
   addDelivery,
+  changeBowler,
+  undoLastDelivery,
   updateScoringStatus,
   finishInnings,
   startNextInnings,
@@ -21,6 +23,12 @@ router.post("/start", startLiveScore);
 
 // Add ball-by-ball delivery
 router.post("/:matchId/delivery", addDelivery);
+
+// Change bowler after an over
+router.patch("/:matchId/bowler", changeBowler);
+
+// Undo last delivery
+router.post("/:matchId/undo", undoLastDelivery);
 
 // Pause or resume scoring
 router.patch("/:matchId/status", updateScoringStatus);

@@ -12,6 +12,8 @@ import ComingSoon from "./pages/ComingSoon";
 import Matches from "./pages/Matches";
 import LiveScore from "./pages/LiveScore";
 import PublicTournaments from "./pages/PublicTournaments";
+import TeamRegistration from "./pages/TeamRegistration";
+import MatchResult from "./pages/MatchResult";
 
 // Admin Pages
 import AdminDashboard from "./pages/AdminDashboard";
@@ -84,6 +86,15 @@ function App() {
           element={
             <WebsiteLayout>
               <LiveScore />
+            </WebsiteLayout>
+          }
+        />
+        {/* MATCH RESULT PAGE */}
+        <Route
+          path="/match-result/:matchId"
+          element={
+            <WebsiteLayout>
+              <MatchResult />
             </WebsiteLayout>
           }
         />
@@ -168,6 +179,8 @@ function App() {
             </WebsiteLayout>
           }
         />
+        {/* OPPONENT TEAM REGISTRATION */}
+        <Route path="/team-register/:token" element={<TeamRegistration />} />
 
         {/* 404 PAGE */}
         <Route

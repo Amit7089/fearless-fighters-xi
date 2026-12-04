@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -15,7 +14,6 @@ import {
   Swords,
   RefreshCw,
   AlertCircle,
-  UserRound,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -53,9 +51,11 @@ function getShortName(name = "") {
 function normalizeMatch(match) {
   return {
     ...match,
-    id: String(match._id || match.id),
-    opponent: match.opponent || "Opponent",
-    shortOpponent: getShortName(match.opponent),
+    id: String(match._id || match.id || ""),
+    opponent: String(match.opponent || "Opponent"),
+    shortOpponent: getShortName(
+      String(match.opponent || "Opponent")
+    ),
     date: match.date || "Date not announced",
     time: match.time || "Time not announced",
     venue: match.venue || "Venue to be announced",
@@ -124,6 +124,7 @@ function MatchCard({ match, index, onSelect }) {
 
           <div className="flex flex-col items-center">
             <Swords size={21} className="text-gray-500" />
+
             <span className="mt-2 text-[9px] font-black tracking-widest text-gray-600">
               VS
             </span>
@@ -142,19 +143,29 @@ function MatchCard({ match, index, onSelect }) {
 
         {/* MATCH STATUS MESSAGE */}
         {completed ? (
-          <div className="mt-6 rounded-xl border border-green-500/10 bg-green-500/[0.04] p-4">
-            <p className="text-center text-xs font-bold text-green-400">
-              MATCH COMPLETED
+          <div className="mt-6 rounded-xl border border-green-500/20 bg-green-500/[0.05] p-4">
+            <p className="text-center text-xs font-black tracking-widest text-green-400">
+              ✓ MATCH COMPLETED
             </p>
-            <p className="mt-2 text-center text-[10px] text-gray-500">
-              Official scorecard will be available after scorecard integration.
+
+            <p className="mt-2 text-center text-[10px] text-gray-400">
+              Official match result is available.
             </p>
+
+            <Link
+              to={`/match-result/${match.id}`}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-xs font-black text-white transition hover:bg-green-700"
+            >
+              VIEW FULL SCORECARD
+              <ArrowUpRight size={16} />
+            </Link>
           </div>
         ) : live ? (
           <div className="mt-6 rounded-xl border border-red-500/20 bg-red-500/[0.05] p-4">
             <p className="text-center text-xs font-bold text-red-400">
               MATCH IS LIVE
             </p>
+
             <p className="mt-2 text-center text-[10px] text-gray-500">
               Follow the live match updates.
             </p>
@@ -164,6 +175,7 @@ function MatchCard({ match, index, onSelect }) {
             <p className="text-center text-xs font-bold text-yellow-300">
               UPCOMING MATCH
             </p>
+
             <p className="mt-2 text-center text-[10px] text-gray-500">
               Get ready for the next challenge.
             </p>
@@ -173,17 +185,26 @@ function MatchCard({ match, index, onSelect }) {
         {/* MATCH DETAILS */}
         <div className="mt-5 space-y-3 border-t border-white/[0.07] pt-5">
           <div className="flex items-center gap-3 text-xs text-gray-400">
-            <CalendarDays size={15} className="shrink-0 text-red-500" />
+            <CalendarDays
+              size={15}
+              className="shrink-0 text-red-500"
+            />
             {match.date}
           </div>
 
           <div className="flex items-center gap-3 text-xs text-gray-400">
-            <Clock3 size={15} className="shrink-0 text-red-500" />
+            <Clock3
+              size={15}
+              className="shrink-0 text-red-500"
+            />
             {match.time}
           </div>
 
           <div className="flex items-center gap-3 text-xs text-gray-400">
-            <MapPin size={15} className="shrink-0 text-red-500" />
+            <MapPin
+              size={15}
+              className="shrink-0 text-red-500"
+            />
             {match.venue}
           </div>
         </div>
@@ -194,7 +215,10 @@ function MatchCard({ match, index, onSelect }) {
           className="mt-6 flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-xs font-bold text-gray-300 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-white"
         >
           View Match Details
-          <ArrowUpRight size={16} className="text-red-400" />
+          <ArrowUpRight
+            size={16}
+            className="text-red-400"
+          />
         </button>
       </div>
     </motion.article>
@@ -259,7 +283,10 @@ function MatchModal({ match, onClose }) {
 
           <div className="mt-7 space-y-4 rounded-xl border border-white/10 bg-white/[0.025] p-5">
             <div className="flex justify-between gap-4 text-sm">
-              <span className="text-gray-500">Competition</span>
+              <span className="text-gray-500">
+                Competition
+              </span>
+
               <span className="text-right font-bold">
                 {match.competition}
               </span>
@@ -267,6 +294,7 @@ function MatchModal({ match, onClose }) {
 
             <div className="flex justify-between gap-4 text-sm">
               <span className="text-gray-500">Date</span>
+
               <span className="text-right font-bold">
                 {match.date}
               </span>
@@ -274,6 +302,7 @@ function MatchModal({ match, onClose }) {
 
             <div className="flex justify-between gap-4 text-sm">
               <span className="text-gray-500">Time</span>
+
               <span className="text-right font-bold">
                 {match.time}
               </span>
@@ -281,6 +310,7 @@ function MatchModal({ match, onClose }) {
 
             <div className="flex justify-between gap-4 text-sm">
               <span className="text-gray-500">Venue</span>
+
               <span className="text-right font-bold">
                 {match.venue}
               </span>
@@ -288,7 +318,10 @@ function MatchModal({ match, onClose }) {
 
             {match.scorer && (
               <div className="flex justify-between gap-4 text-sm">
-                <span className="text-gray-500">Assigned Scorer</span>
+                <span className="text-gray-500">
+                  Assigned Scorer
+                </span>
+
                 <span className="text-right font-bold">
                   {match.scorer}
                 </span>
@@ -296,7 +329,10 @@ function MatchModal({ match, onClose }) {
             )}
 
             <div className="flex justify-between gap-4 text-sm">
-              <span className="text-gray-500">Match Status</span>
+              <span className="text-gray-500">
+                Match Status
+              </span>
+
               <span
                 className={`text-right font-bold ${
                   match.status === "Live"
@@ -311,10 +347,24 @@ function MatchModal({ match, onClose }) {
             </div>
           </div>
 
-          <p className="mt-5 text-center text-[10px] leading-5 text-gray-600">
-            Official match scores and scorecard details will be available
-            after the scoring system is connected.
-          </p>
+          {/* COMPLETED MATCH RESULT BUTTON */}
+          {match.status === "Completed" ? (
+            <Link
+              to={`/match-result/${match.id}`}
+              onClick={onClose}
+              className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 py-3 text-xs font-black text-white transition hover:bg-green-700"
+            >
+              <Trophy size={16} />
+              VIEW MATCH RESULT
+              <ArrowUpRight size={16} />
+            </Link>
+          ) : (
+            <p className="mt-5 text-center text-[10px] leading-5 text-gray-600">
+              {match.status === "Live"
+                ? "Live score updates are available in the live score section."
+                : "Match scorecard will be available when the match is completed."}
+            </p>
+          )}
 
           <button
             type="button"
@@ -346,7 +396,10 @@ export default function Matches() {
       setLoading(true);
       setError("");
 
-      const response = await fetch(`${API_BASE}/api/matches`);
+      const response = await fetch(
+        `${API_BASE}/api/matches`
+      );
+
       const result = await response.json();
 
       if (!response.ok) {
@@ -355,28 +408,36 @@ export default function Matches() {
         );
       }
 
+      // API response handling
       const matchList = Array.isArray(result)
         ? result
-        : result.data || [];
+        : Array.isArray(result.matches)
+        ? result.matches
+        : Array.isArray(result.data)
+        ? result.data
+        : Array.isArray(result.data?.matches)
+        ? result.data.matches
+        : [];
 
       setMatches(matchList.map(normalizeMatch));
     } catch (err) {
       console.error("Public Matches API Error:", err);
 
       setError(
-        err.message || "Server से connection नहीं हो पा रहा है।"
+        err.message ||
+          "Server से connection नहीं हो पा रहा है।"
       );
     } finally {
       setLoading(false);
     }
   };
 
-  // Initial API call।
+  // Initial API call
   useEffect(() => {
     fetchMatches();
   }, []);
 
-  // Search और Filters।
+  // Search और Filters
   const filteredMatches = useMemo(() => {
     const searchText = search.trim().toLowerCase();
 
@@ -395,11 +456,15 @@ export default function Matches() {
         match.id.toLowerCase().includes(searchText) ||
         match.venue.toLowerCase().includes(searchText);
 
-      return statusMatch && formatMatch && searchMatch;
+      return (
+        statusMatch &&
+        formatMatch &&
+        searchMatch
+      );
     });
   }, [matches, activeStatus, activeFormat, search]);
 
-  // Match statistics।
+  // Match Statistics
   const upcomingCount = matches.filter(
     (match) => match.status === "Upcoming"
   ).length;
@@ -412,7 +477,7 @@ export default function Matches() {
     (match) => match.status === "Live"
   ).length;
 
-  // Loading Screen।
+  // Loading Screen
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#08090d] text-white">
@@ -430,7 +495,7 @@ export default function Matches() {
     );
   }
 
-  // API Error Screen।
+  // API Error Screen
   if (error && matches.length === 0) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#08090d] px-4 text-white">
@@ -504,13 +569,16 @@ export default function Matches() {
 
               <p className="mt-5 max-w-xl text-sm leading-7 text-gray-400">
                 हर मैच, हर मुकाबला और हर जीत की जानकारी।
-                Follow Fearless Fighters XI fixtures, match results
-                and team performance.
+                Follow Fearless Fighters XI fixtures, match
+                results and team performance.
               </p>
             </div>
 
             <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-6 md:min-w-56">
-              <Swords size={27} className="text-red-500" />
+              <Swords
+                size={27}
+                className="text-red-500"
+              />
 
               <p className="mt-4 text-3xl font-black">
                 {matches.length.toString().padStart(2, "0")}
@@ -573,7 +641,10 @@ export default function Matches() {
               key={item.label}
               className="rounded-2xl border border-white/10 bg-[#12151d] p-5"
             >
-              <Icon size={21} className="text-red-500" />
+              <Icon
+                size={21}
+                className="text-red-500"
+              />
 
               <p className="mt-4 text-3xl font-black">
                 {item.value.toString().padStart(2, "0")}
@@ -715,7 +786,10 @@ export default function Matches() {
           </motion.div>
         ) : (
           <div className="rounded-2xl border border-white/10 bg-[#12151d] px-5 py-16 text-center">
-            <Search size={35} className="mx-auto text-gray-600" />
+            <Search
+              size={35}
+              className="mx-auto text-gray-600"
+            />
 
             <h3 className="mt-5 text-xl font-black">
               No Matches Found

@@ -4,6 +4,7 @@ import express from "express";
 import {
   getPlayers,
   getPlayerById,
+  getPlayerCareer,
   createPlayer,
   updatePlayer,
   deletePlayer,
@@ -12,6 +13,7 @@ import {
 const router = express.Router();
 
 router.get("/", getPlayers);
+router.get("/:id/career", getPlayerCareer);
 router.get("/:id", getPlayerById);
 router.post("/", createPlayer);
 router.put("/:id", updatePlayer);

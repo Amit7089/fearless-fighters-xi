@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -18,6 +17,7 @@ import {
   RefreshCw,
   AlertCircle,
   UserCheck,
+  Swords,
 } from "lucide-react";
 
 const API_BASE = (
@@ -32,7 +32,14 @@ const filters = [
   "Wicketkeeper",
 ];
 
-// MongoDB Player को normalize करें।
+const EMPTY_LINEUP = {
+  selectedIds: [],
+  captain: "",
+  viceCaptain: "",
+  wicketkeeper: "",
+  savedAt: "",
+};
+
 function normalizePlayer(player) {
   return {
     ...player,
@@ -45,25 +52,49 @@ function normalizePlayer(player) {
   };
 }
 
-// Populated MongoDB document या ID से ID निकालें।
 function getId(value) {
   if (!value) return "";
+
   if (typeof value === "object") {
     return String(value._id || value.id || "");
   }
+
   return String(value);
 }
 
-// Backend response को frontend lineup format में बदलें।
-function normalizeLineup(item) {
+function normalizeTeamLineup(item, prefix = "") {
+  const selectedKey = prefix
+    ? `${prefix}SelectedIds`
+    : "selectedIds";
+
+  const captainKey = prefix
+    ? `${prefix}Captain`
+    : "captain";
+
+  const viceCaptainKey = prefix
+    ? `${prefix}ViceCaptain`
+    : "viceCaptain";
+
+  const wicketkeeperKey = prefix
+    ? `${prefix}Wicketkeeper`
+    : "wicketkeeper";
+
   return {
-    selectedIds: (item.selectedIds || [])
+    selectedIds: (item[selectedKey] || [])
       .map(getId)
       .filter(Boolean),
-    captain: getId(item.captain),
-    viceCaptain: getId(item.viceCaptain),
-    wicketkeeper: getId(item.wicketkeeper),
+
+    captain: getId(item[captainKey]),
+    viceCaptain: getId(item[viceCaptainKey]),
+    wicketkeeper: getId(item[wicketkeeperKey]),
     savedAt: item.savedAt || item.updatedAt || "",
+  };
+}
+
+function normalizeLineup(item) {
+  return {
+    fearless: normalizeTeamLineup(item),
+    opponent: normalizeTeamLineup(item, "opponent"),
   };
 }
 
@@ -73,18 +104,26 @@ export default function PlayingXI() {
   const [matches, setMatches] = useState([]);
   const [players, setPlayers] = useState([]);
 
+  // Opponent roster
+  const [opponentPlayers, setOpponentPlayers] = useState([]);
+  const [opponentPlayersLoading, setOpponentPlayersLoading] = useState(false);
+  const [opponentPlayersError, setOpponentPlayersError] = useState("");
+
   const [matchesLoading, setMatchesLoading] = useState(true);
   const [playersLoading, setPlayersLoading] = useState(true);
   const [lineupsLoading, setLineupsLoading] = useState(true);
 
   const [matchesError, setMatchesError] = useState("");
   const [playersError, setPlayersError] = useState("");
+
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const [matchId, setMatchId] = useState(
     () => searchParams.get("matchId") || ""
   );
+
+  const [activeTeam, setActiveTeam] = useState("fearless");
 
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("All");
@@ -97,7 +136,10 @@ export default function PlayingXI() {
   const [lineups, setLineups] = useState({});
   const [message, setMessage] = useState("");
 
-  // MongoDB से सभी Matches लाएँ।
+  // --------------------------------------------------
+  // FETCH MATCHES
+  // --------------------------------------------------
+
   const fetchMatches = async () => {
     try {
       setMatchesLoading(true);
@@ -116,30 +158,34 @@ export default function PlayingXI() {
         ? result
         : result.data || [];
 
-      const normalizedMatches = matchList.map((match) => ({
-        ...match,
-        id: String(match._id || match.id),
-        title: `Fearless Fighters XI vs ${match.opponent || "Opponent"}`,
-        date: match.date || "Date not set",
-        time: match.time || "",
-        venue: match.venue || "Venue not set",
-        format: match.format || "T20",
-        status: match.status || "Upcoming",
-        scorer: match.scorer || "",
-      }));
-
-      setMatches(normalizedMatches);
+      setMatches(
+        matchList.map((match) => ({
+          ...match,
+          id: String(match._id || match.id),
+          title: `Fearless Fighters XI vs ${match.opponent || "Opponent"}`,
+          date: match.date || "Date not set",
+          time: match.time || "",
+          venue: match.venue || "Venue not set",
+          format: match.format || "T20",
+          status: match.status || "Upcoming",
+          scorer: match.scorer || "",
+        }))
+      );
     } catch (error) {
       console.error("Matches API Error:", error);
+
       setMatchesError(
-        error.message || "Backend से Matches load नहीं हो पाए।"
+        error.message || "Matches load नहीं हो पाए।"
       );
     } finally {
       setMatchesLoading(false);
     }
   };
 
-  // MongoDB से Players लाएँ।
+  // --------------------------------------------------
+  // FETCH CLUB PLAYERS
+  // --------------------------------------------------
+
   const fetchPlayers = async () => {
     try {
       setPlayersLoading(true);
@@ -161,15 +207,64 @@ export default function PlayingXI() {
       setPlayers(playerList.map(normalizePlayer));
     } catch (error) {
       console.error("Players API Error:", error);
+
       setPlayersError(
-        error.message || "Backend से connection नहीं हो पा रहा है।"
+        error.message || "Players load नहीं हो पाए।"
       );
     } finally {
       setPlayersLoading(false);
     }
   };
 
-  // MongoDB से सभी Saved Playing XI लाएँ।
+  // --------------------------------------------------
+  // FETCH APPROVED OPPONENT ROSTER
+  // --------------------------------------------------
+
+  const fetchOpponentPlayers = async (id = matchId) => {
+    if (!id) {
+      setOpponentPlayers([]);
+      setOpponentPlayersError("");
+      return;
+    }
+
+    try {
+      setOpponentPlayersLoading(true);
+      setOpponentPlayersError("");
+
+      const response = await fetch(
+        `${API_BASE}/api/opponent-teams/roster/${encodeURIComponent(id)}`
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || "Opponent roster load नहीं हुई।"
+        );
+      }
+
+      const rosterPlayers = result.data?.players || [];
+
+      setOpponentPlayers(
+        rosterPlayers.map(normalizePlayer)
+      );
+    } catch (error) {
+      console.error("Opponent Roster API Error:", error);
+
+      setOpponentPlayers([]);
+
+      setOpponentPlayersError(
+        error.message || "Opponent roster load नहीं हुई।"
+      );
+    } finally {
+      setOpponentPlayersLoading(false);
+    }
+  };
+
+  // --------------------------------------------------
+  // FETCH SAVED PLAYING XI
+  // --------------------------------------------------
+
   const fetchLineups = async () => {
     try {
       setLineupsLoading(true);
@@ -202,6 +297,7 @@ export default function PlayingXI() {
       setLineups(lineupMap);
     } catch (error) {
       console.error("Playing XI API Error:", error);
+
       setMessage(
         error.message || "Saved Playing XI load नहीं हो पाई।"
       );
@@ -210,14 +306,32 @@ export default function PlayingXI() {
     }
   };
 
-  // Initial API loading।
+  // --------------------------------------------------
+  // INITIAL LOAD
+  // --------------------------------------------------
+
   useEffect(() => {
     fetchMatches();
     fetchPlayers();
     fetchLineups();
   }, []);
 
-  // Match selection को URL के साथ sync रखें।
+  // --------------------------------------------------
+  // LOAD OPPONENT PLAYERS WHEN MATCH CHANGES
+  // --------------------------------------------------
+
+  useEffect(() => {
+    if (matchId) {
+      fetchOpponentPlayers(matchId);
+    } else {
+      setOpponentPlayers([]);
+    }
+  }, [matchId]);
+
+  // --------------------------------------------------
+  // MATCH SELECTION
+  // --------------------------------------------------
+
   useEffect(() => {
     if (matches.length === 0) {
       setMatchId("");
@@ -233,6 +347,7 @@ export default function PlayingXI() {
       if (matchId !== requestedId) {
         setMatchId(requestedId);
       }
+
       return;
     }
 
@@ -248,30 +363,66 @@ export default function PlayingXI() {
     }
   }, [matches, matchId, searchParams, setSearchParams]);
 
-  // Match बदलें।
-  const handleMatchChange = (id) => {
-    setMatchId(id);
-    setSearchParams(id ? { matchId: id } : {});
-    setMessage("");
+  // --------------------------------------------------
+  // CURRENT MATCH DATA
+  // --------------------------------------------------
+
+  const currentMatch = matches.find(
+    (match) => match.id === matchId
+  );
+
+  const currentSavedLineup = lineups[matchId] || {
+    fearless: EMPTY_LINEUP,
+    opponent: EMPTY_LINEUP,
   };
 
-  // MongoDB से selected match की Playing XI load करें।
+  const activeSavedLineup =
+    currentSavedLineup[activeTeam] || EMPTY_LINEUP;
+
+  // --------------------------------------------------
+  // ACTIVE TEAM PLAYERS
+  // --------------------------------------------------
+
+  const activePlayers =
+    activeTeam === "fearless"
+      ? players
+      : opponentPlayers;
+
+  const activePlayersLoading =
+    activeTeam === "fearless"
+      ? playersLoading
+      : opponentPlayersLoading;
+
+  const activePlayersError =
+    activeTeam === "fearless"
+      ? playersError
+      : opponentPlayersError;
+
+  // --------------------------------------------------
+  // LOAD SAVED SELECTION WHEN TEAM OR MATCH CHANGES
+  // --------------------------------------------------
+
   useEffect(() => {
     if (
       !matchId ||
-      playersLoading ||
+      activePlayersLoading ||
       lineupsLoading
     ) {
       return;
     }
 
-    const saved = lineups[matchId];
+    const saved = (
+      lineups[matchId] || {
+        fearless: EMPTY_LINEUP,
+        opponent: EMPTY_LINEUP,
+      }
+    )[activeTeam] || EMPTY_LINEUP;
 
     const validIds = new Set(
-      players.map((player) => String(player.id))
+      activePlayers.map((player) => String(player.id))
     );
 
-    const cleanIds = (saved?.selectedIds || [])
+    const cleanIds = (saved.selectedIds || [])
       .map(String)
       .filter((id) => validIds.has(id))
       .slice(0, 11);
@@ -279,19 +430,19 @@ export default function PlayingXI() {
     setSelectedIds(cleanIds);
 
     setCaptain(
-      cleanIds.includes(String(saved?.captain))
+      cleanIds.includes(String(saved.captain))
         ? String(saved.captain)
         : ""
     );
 
     setViceCaptain(
-      cleanIds.includes(String(saved?.viceCaptain))
+      cleanIds.includes(String(saved.viceCaptain))
         ? String(saved.viceCaptain)
         : ""
     );
 
     setWicketkeeper(
-      cleanIds.includes(String(saved?.wicketkeeper))
+      cleanIds.includes(String(saved.wicketkeeper))
         ? String(saved.wicketkeeper)
         : ""
     );
@@ -299,31 +450,33 @@ export default function PlayingXI() {
     setMessage("");
   }, [
     matchId,
+    activeTeam,
     lineups,
-    players,
-    playersLoading,
+    activePlayers,
+    activePlayersLoading,
     lineupsLoading,
   ]);
 
-  // Current match।
-  const currentMatch = matches.find(
-    (match) => match.id === matchId
-  );
+  // --------------------------------------------------
+  // SELECTED PLAYERS
+  // --------------------------------------------------
 
-  // Selected players।
   const selectedPlayers = useMemo(
     () =>
-      players.filter((player) =>
+      activePlayers.filter((player) =>
         selectedIds.includes(String(player.id))
       ),
-    [players, selectedIds]
+    [activePlayers, selectedIds]
   );
 
-  // Search और role filter।
+  // --------------------------------------------------
+  // FILTER PLAYERS
+  // --------------------------------------------------
+
   const filteredPlayers = useMemo(() => {
     const searchText = search.trim().toLowerCase();
 
-    return players.filter((player) => {
+    return activePlayers.filter((player) => {
       const name = String(player.name || "").toLowerCase();
       const jersey = String(player.jersey || "");
       const position = String(player.position || "").toLowerCase();
@@ -339,9 +492,35 @@ export default function PlayingXI() {
 
       return matchesSearch && matchesRole;
     });
-  }, [players, search, roleFilter]);
+  }, [activePlayers, search, roleFilter]);
 
-  // Player को Playing XI में Add या Remove करें।
+  // --------------------------------------------------
+  // CHANGE MATCH
+  // --------------------------------------------------
+
+  const handleMatchChange = (id) => {
+    setMatchId(id);
+    setSearchParams(id ? { matchId: id } : {});
+    setMessage("");
+  };
+
+  // --------------------------------------------------
+  // CHANGE TEAM
+  // --------------------------------------------------
+
+  const handleTeamChange = (team) => {
+    if (team === activeTeam) return;
+
+    setActiveTeam(team);
+    setSearch("");
+    setRoleFilter("All");
+    setMessage("");
+  };
+
+  // --------------------------------------------------
+  // TOGGLE PLAYER
+  // --------------------------------------------------
+
   const togglePlayer = (playerId) => {
     const id = String(playerId);
 
@@ -362,6 +541,7 @@ export default function PlayingXI() {
       setMessage(
         "Playing XI में अधिकतम 11 खिलाड़ी ही चुन सकते हैं।"
       );
+
       return;
     }
 
@@ -369,7 +549,10 @@ export default function PlayingXI() {
     setMessage("");
   };
 
-  // MongoDB में Playing XI Save / Update करें।
+  // --------------------------------------------------
+  // SAVE PLAYING XI
+  // --------------------------------------------------
+
   const savePlayingXI = async () => {
     if (!matchId) {
       setMessage("पहले Admin Dashboard में एक मैच बनाएँ।");
@@ -385,6 +568,7 @@ export default function PlayingXI() {
       setMessage(
         "Captain, Vice-Captain और Wicketkeeper चुनना जरूरी है।"
       );
+
       return;
     }
 
@@ -392,6 +576,7 @@ export default function PlayingXI() {
       setMessage(
         "Captain और Vice-Captain अलग-अलग खिलाड़ी होने चाहिए।"
       );
+
       return;
     }
 
@@ -403,6 +588,7 @@ export default function PlayingXI() {
       setMessage(
         "सभी responsibilities चुने गए 11 खिलाड़ियों में से होनी चाहिए।"
       );
+
       return;
     }
 
@@ -419,6 +605,7 @@ export default function PlayingXI() {
           },
           body: JSON.stringify({
             matchId,
+            team: activeTeam,
             selectedIds,
             captain,
             viceCaptain,
@@ -435,7 +622,7 @@ export default function PlayingXI() {
         );
       }
 
-      const lineup = {
+      const savedTeam = {
         selectedIds: [...selectedIds],
         captain,
         viceCaptain,
@@ -443,23 +630,38 @@ export default function PlayingXI() {
         savedAt: new Date().toISOString(),
       };
 
-      setLineups((prev) => ({
-        ...prev,
-        [matchId]: lineup,
-      }));
+      setLineups((prev) => {
+        const existing = prev[matchId] || {
+          fearless: EMPTY_LINEUP,
+          opponent: EMPTY_LINEUP,
+        };
+
+        return {
+          ...prev,
+          [matchId]: {
+            ...existing,
+            [activeTeam]: savedTeam,
+          },
+        };
+      });
 
       setMessage(
-        result.message || "Playing XI MongoDB में सेव हो गई!"
+        result.message ||
+          `${activeTeam === "fearless" ? "Fearless Fighters XI" : "Opponent Team"} की Playing XI सेव हो गई!`
       );
     } catch (error) {
       console.error("Save Playing XI Error:", error);
+
       setMessage(error.message || "कुछ गलत हो गया।");
     } finally {
       setSaving(false);
     }
   };
 
-  // Current selection clear करें।
+  // --------------------------------------------------
+  // RESET CURRENT SELECTION
+  // --------------------------------------------------
+
   const resetSelection = () => {
     setSelectedIds([]);
     setCaptain("");
@@ -468,17 +670,18 @@ export default function PlayingXI() {
     setMessage("");
   };
 
-  // MongoDB से Saved Playing XI Delete करें।
+  // --------------------------------------------------
+  // DELETE SAVED LINEUPS
+  // --------------------------------------------------
+
   const clearSavedLineup = async () => {
     if (!matchId) return;
 
-    if (
-      !window.confirm(
-        "क्या आप इस मैच की सेव की हुई Playing XI हटाना चाहते हैं?"
-      )
-    ) {
-      return;
-    }
+    const confirmed = window.confirm(
+      "यह विकल्प इस मैच की दोनों टीमों की Saved Playing XI हटा देगा। क्या आप जारी रखना चाहते हैं?"
+    );
+
+    if (!confirmed) return;
 
     try {
       setDeleting(true);
@@ -508,17 +711,22 @@ export default function PlayingXI() {
       resetSelection();
 
       setMessage(
-        result.message || "Saved Playing XI हटा दी गई है।"
+        result.message ||
+          "इस मैच की दोनों टीमों की Saved Playing XI हटा दी गई है।"
       );
     } catch (error) {
       console.error("Delete Playing XI Error:", error);
+
       setMessage(error.message || "Delete करने में समस्या आई।");
     } finally {
       setDeleting(false);
     }
   };
 
-  // Match status styles।
+  // --------------------------------------------------
+  // STATUS STYLE
+  // --------------------------------------------------
+
   const getStatusStyle = (status) => {
     if (status === "Live") {
       return "bg-red-500/10 text-red-400 border-red-500/20";
@@ -531,9 +739,32 @@ export default function PlayingXI() {
     return "bg-yellow-500/10 text-yellow-400 border-yellow-500/20";
   };
 
-  const saved = Boolean(lineups[matchId]);
+  // --------------------------------------------------
+  // TEAM DETAILS
+  // --------------------------------------------------
 
-  // Loading state।
+  const opponentName =
+    currentMatch?.opponent || "Opponent";
+
+  const teamName =
+    activeTeam === "fearless"
+      ? "Fearless Fighters XI"
+      : opponentName;
+
+  const otherTeamName =
+    activeTeam === "fearless"
+      ? opponentName
+      : "Fearless Fighters XI";
+
+  const otherTeamSaved =
+    activeTeam === "fearless"
+      ? currentSavedLineup.opponent?.selectedIds?.length === 11
+      : currentSavedLineup.fearless?.selectedIds?.length === 11;
+
+  // --------------------------------------------------
+  // LOADING SCREEN
+  // --------------------------------------------------
+
   if (matchesLoading || playersLoading || lineupsLoading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#08090d] text-white">
@@ -542,6 +773,7 @@ export default function PlayingXI() {
             size={34}
             className="mx-auto animate-spin text-red-500"
           />
+
           <p className="mt-4 text-sm text-gray-400">
             Loading Playing XI data...
           </p>
@@ -550,12 +782,18 @@ export default function PlayingXI() {
     );
   }
 
-  // Matches API में error हो तो error state दिखाएँ।
+  // --------------------------------------------------
+  // MATCH ERROR
+  // --------------------------------------------------
+
   if (matchesError && matches.length === 0) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#08090d] px-4 text-white">
         <div className="w-full max-w-lg rounded-2xl border border-red-500/20 bg-[#11141c] p-7 text-center">
-          <AlertCircle size={35} className="mx-auto text-red-400" />
+          <AlertCircle
+            size={35}
+            className="mx-auto text-red-400"
+          />
 
           <h1 className="mt-5 text-2xl font-black">
             Matches Load Failed
@@ -585,7 +823,10 @@ export default function PlayingXI() {
     );
   }
 
-  // Match उपलब्ध नहीं है।
+  // --------------------------------------------------
+  // NO MATCHES
+  // --------------------------------------------------
+
   if (matches.length === 0) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#08090d] px-4 text-white">
@@ -615,6 +856,10 @@ export default function PlayingXI() {
     );
   }
 
+  // --------------------------------------------------
+  // MAIN UI
+  // --------------------------------------------------
+
   return (
     <div className="min-h-screen bg-[#08090d] px-4 py-8 text-white sm:px-6 lg:px-8">
       <div className="mx-auto max-w-7xl">
@@ -640,8 +885,7 @@ export default function PlayingXI() {
             </h1>
 
             <p className="mt-2 text-sm text-gray-400">
-              MongoDB Players में से अपनी Playing XI चुनें और
-              match responsibilities दें।
+              दोनों टीमों की Playing XI अलग-अलग चुनें और सेव करें।
             </p>
           </div>
 
@@ -671,6 +915,7 @@ export default function PlayingXI() {
               <AlertCircle size={17} />
               {matchesError}
             </span>
+
             <button
               type="button"
               onClick={fetchMatches}
@@ -721,15 +966,11 @@ export default function PlayingXI() {
                   {currentMatch.venue}
                 </span>
 
-                <span className={`rounded-full border px-3 py-1 ${getStatusStyle(currentMatch.status)}`}>
+                <span
+                  className={`rounded-full border px-3 py-1 ${getStatusStyle(currentMatch.status)}`}
+                >
                   {currentMatch.status}
                 </span>
-
-                {saved && (
-                  <span className="rounded-full bg-green-500/10 px-3 py-1 text-green-400">
-                    Saved Playing XI
-                  </span>
-                )}
               </div>
 
               {currentMatch.scorer && (
@@ -739,6 +980,89 @@ export default function PlayingXI() {
               )}
             </>
           )}
+        </div>
+
+        {/* TEAM SELECTOR */}
+        <div className="mb-6 rounded-2xl border border-white/10 bg-[#11141c] p-4 sm:p-5">
+          <div className="mb-4 flex items-center gap-2">
+            <Swords size={20} className="text-red-400" />
+            <h2 className="font-bold">Select Team</h2>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+
+            {/* HOME TEAM */}
+            <button
+              type="button"
+              onClick={() => handleTeamChange("fearless")}
+              className={`rounded-xl border p-4 text-left transition ${
+                activeTeam === "fearless"
+                  ? "border-red-500 bg-red-500/10"
+                  : "border-white/10 bg-[#08090d] hover:border-white/30"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-red-400">
+                    Home Team
+                  </p>
+
+                  <p className="mt-1 font-black">
+                    Fearless Fighters XI
+                  </p>
+                </div>
+
+                {currentSavedLineup.fearless?.selectedIds?.length === 11 && (
+                  <CheckCircle2
+                    size={22}
+                    className="text-green-400"
+                  />
+                )}
+              </div>
+
+              <p className="mt-2 text-xs text-gray-400">
+                {currentSavedLineup.fearless?.selectedIds?.length || 0}/11 players saved
+              </p>
+            </button>
+
+            {/* AWAY TEAM */}
+            <button
+              type="button"
+              onClick={() => handleTeamChange("opponent")}
+              className={`rounded-xl border p-4 text-left transition ${
+                activeTeam === "opponent"
+                  ? "border-red-500 bg-red-500/10"
+                  : "border-white/10 bg-[#08090d] hover:border-white/30"
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-wider text-red-400">
+                    Away Team
+                  </p>
+
+                  <p className="mt-1 font-black">
+                    {opponentName}
+                  </p>
+                </div>
+
+                {currentSavedLineup.opponent?.selectedIds?.length === 11 && (
+                  <CheckCircle2
+                    size={22}
+                    className="text-green-400"
+                  />
+                )}
+              </div>
+
+              <p className="mt-2 text-xs text-gray-400">
+                {currentSavedLineup.opponent?.selectedIds?.length || 0}/11 players saved
+              </p>
+            </button>
+          </div>
+
+          <p className="mt-3 text-xs text-gray-500">
+            अभी आप {teamName} की Playing XI एडिट कर रहे हैं।
+          </p>
         </div>
 
         {/* MAIN LAYOUT */}
@@ -753,7 +1077,9 @@ export default function PlayingXI() {
                 </h2>
 
                 <p className="mt-1 text-xs text-gray-400">
-                  MongoDB में registered players यहाँ दिखेंगे
+                  {activeTeam === "fearless"
+                    ? "Club के registered players यहाँ दिखेंगे"
+                    : `${opponentName} के approved roster के खिलाड़ी यहाँ दिखेंगे`}
                 </p>
               </div>
 
@@ -767,6 +1093,7 @@ export default function PlayingXI() {
                   onClick={() => {
                     fetchMatches();
                     fetchPlayers();
+                    fetchOpponentPlayers(matchId);
                     fetchLineups();
                   }}
                   title="Refresh matches, players and Playing XI"
@@ -777,15 +1104,21 @@ export default function PlayingXI() {
               </div>
             </div>
 
-            {playersError && (
+            {/* PLAYER ERROR */}
+            {activePlayersError && (
               <div className="mb-4 rounded-xl border border-red-500/20 bg-red-500/5 p-4 text-sm text-red-300">
                 <div className="flex items-center gap-2">
                   <AlertCircle size={18} />
-                  {playersError}
+                  {activePlayersError}
                 </div>
 
                 <button
-                  onClick={fetchPlayers}
+                  type="button"
+                  onClick={() =>
+                    activeTeam === "fearless"
+                      ? fetchPlayers()
+                      : fetchOpponentPlayers(matchId)
+                  }
                   className="mt-3 rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white hover:bg-red-500"
                 >
                   Try Again
@@ -793,7 +1126,14 @@ export default function PlayingXI() {
               </div>
             )}
 
-            {!playersError && (
+            {/* PLAYER LOADING */}
+            {activePlayersLoading && (
+              <p className="py-6 text-center text-sm text-gray-400">
+                Players load हो रहे हैं...
+              </p>
+            )}
+
+            {!activePlayersError && !activePlayersLoading && (
               <>
                 {/* SEARCH AND FILTER */}
                 <div className="mb-4 flex flex-col gap-3 sm:flex-row">
@@ -882,8 +1222,10 @@ export default function PlayingXI() {
 
                 {filteredPlayers.length === 0 && (
                   <p className="py-10 text-center text-sm text-gray-500">
-                    {players.length === 0
-                      ? "अभी MongoDB में कोई खिलाड़ी नहीं है। Player Management से खिलाड़ी जोड़ें।"
+                    {activePlayers.length === 0
+                      ? activeTeam === "fearless"
+                        ? "अभी MongoDB में कोई खिलाड़ी नहीं है। Player Management से खिलाड़ी जोड़ें।"
+                        : "Opponent team की approved roster में कोई खिलाड़ी नहीं मिला। Registration approval और roster जाँचें।"
                       : "कोई खिलाड़ी नहीं मिला। Search या filter बदलकर देखें।"}
                   </p>
                 )}
@@ -896,9 +1238,13 @@ export default function PlayingXI() {
 
             {/* TEAM RESPONSIBILITIES */}
             <section className="rounded-2xl border border-white/10 bg-[#11141c] p-5">
-              <h2 className="mb-4 text-xl font-bold">
+              <h2 className="mb-2 text-xl font-bold">
                 Team Responsibilities
               </h2>
+
+              <p className="mb-4 text-xs text-gray-400">
+                {teamName}
+              </p>
 
               <div className="space-y-4">
                 {[
@@ -1017,20 +1363,26 @@ export default function PlayingXI() {
               {/* ACTIONS */}
               <div className="mt-5 space-y-3">
                 <button
+                  type="button"
                   onClick={savePlayingXI}
                   disabled={
                     saving ||
                     deleting ||
-                    Boolean(playersError) ||
-                    players.length < 11
+                    Boolean(activePlayersError) ||
+                    activePlayers.length < 11 ||
+                    activePlayersLoading
                   }
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-red-600 px-4 py-3 font-bold transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Save size={18} />
-                  {saving ? "Saving..." : "Save Playing XI"}
+
+                  {saving
+                    ? "Saving..."
+                    : `Save ${activeTeam === "fearless" ? "Fearless XI" : "Opponent XI"}`}
                 </button>
 
                 <button
+                  type="button"
                   onClick={resetSelection}
                   disabled={saving || deleting}
                   className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-3 text-sm font-semibold text-gray-300 hover:bg-white/5 disabled:opacity-50"
@@ -1039,16 +1391,21 @@ export default function PlayingXI() {
                   Clear Selection
                 </button>
 
-                {saved && (
+                {(
+                  currentSavedLineup.fearless?.selectedIds?.length > 0 ||
+                  currentSavedLineup.opponent?.selectedIds?.length > 0
+                ) && (
                   <button
+                    type="button"
                     onClick={clearSavedLineup}
                     disabled={saving || deleting}
                     className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-500/30 px-4 py-3 text-sm font-semibold text-red-400 hover:bg-red-500/10 disabled:opacity-50"
                   >
                     <Trash2 size={16} />
+
                     {deleting
                       ? "Deleting..."
-                      : "Remove Saved Playing XI"}
+                      : "Remove Both Teams' Saved XI"}
                   </button>
                 )}
               </div>
@@ -1056,6 +1413,16 @@ export default function PlayingXI() {
               {message && (
                 <p className="mt-4 rounded-xl bg-[#08090d] p-3 text-center text-sm text-gray-300">
                   {message}
+                </p>
+              )}
+
+              {otherTeamSaved && (
+                <p className="mt-3 text-center text-xs text-green-400">
+                  <CheckCircle2
+                    size={14}
+                    className="mr-1 inline"
+                  />
+                  {otherTeamName} की Playing XI भी सेव है।
                 </p>
               )}
             </section>
@@ -1067,9 +1434,9 @@ export default function PlayingXI() {
                 MongoDB Connected
               </p>
 
-              Matches, Players और Saved Playing XI Backend API से
-              load होते हैं। Playing XI अब MongoDB में
-              permanently save होती है।
+              दोनों टीमों की Playing XI अलग-अलग MongoDB fields में
+              सेव होती हैं। एक टीम की XI सेव करने पर दूसरी टीम की
+              XI सुरक्षित रहती है।
             </div>
           </aside>
         </div>
