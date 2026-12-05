@@ -217,6 +217,7 @@ export const deletePlayer = async (req, res) => {
 // GET PLAYER CAREER STATISTICS + MILESTONES
 // ==========================================
 
+
 export const getPlayerCareer = async (req, res) => {
   try {
     const { id } = req.params;
@@ -300,6 +301,7 @@ export const getPlayerCareer = async (req, res) => {
 
       let matchRuns = 0;
       let matchBalls = 0;
+      let matchBattingInnings = 0;
 
       let matchBowlingRuns = 0;
       let matchBowlingWickets = 0;
@@ -308,6 +310,10 @@ export const getPlayerCareer = async (req, res) => {
       for (const innings of inningsList) {
         const battingXI = (innings.battingXI || []).map(String);
         const bowlingXI = (innings.bowlingXI || []).map(String);
+
+        // ==================================
+        // MATCH PARTICIPATION
+        // ==================================
 
         if (
           battingXI.includes(playerId) ||
@@ -325,7 +331,11 @@ export const getPlayerCareer = async (req, res) => {
         );
 
         if (batsman) {
+          // batsmen array mein wahi players hain
+          // jo batting ke liye crease par aaye.
           battingInnings++;
+          matchBattingInnings++;
+          playedMatch = true;
 
           const playerRuns = Number(batsman.runs || 0);
           const playerBalls = Number(batsman.balls || 0);
@@ -344,15 +354,15 @@ export const getPlayerCareer = async (req, res) => {
           matchRuns += playerRuns;
           matchBalls += playerBalls;
 
-          if (batsman.isOut) {
+          if (batsman.isOut === true) {
             dismissals++;
           } else {
             notOuts++;
           }
 
-          // ================================
+          // ==================================
           // HALF CENTURY: 50 TO 99 RUNS
-          // ================================
+          // ==================================
 
           const battingMilestone = {
             matchId: match?._id || liveScore._id,
@@ -371,9 +381,9 @@ export const getPlayerCareer = async (req, res) => {
             milestoneRecords.fifties.push(battingMilestone);
           }
 
-          // ================================
+          // ==================================
           // CENTURY: 100 OR MORE RUNS
-          // ================================
+          // ==================================
 
           if (playerRuns >= 100) {
             centuries++;
@@ -392,6 +402,7 @@ export const getPlayerCareer = async (req, res) => {
 
         if (bowler) {
           bowlingInnings++;
+          playedMatch = true;
 
           const bowlerWickets = Number(bowler.wickets || 0);
           const bowlerRuns = Number(bowler.runsConceded || 0);
@@ -405,9 +416,9 @@ export const getPlayerCareer = async (req, res) => {
           matchBowlingWickets += bowlerWickets;
           matchBowlingBalls += bowlerBalls;
 
-          // ================================
+          // ==================================
           // FIVE WICKET HAUL
-          // ================================
+          // ==================================
 
           if (bowlerWickets >= 5) {
             fiveWicketHauls++;
@@ -426,28 +437,30 @@ export const getPlayerCareer = async (req, res) => {
         }
       }
 
-      // ==================================
+      // ======================================
       // MATCH PARTICIPATION
-      // ==================================
+      // ======================================
 
       if (playedMatch) {
-        matches.add(String(liveScore._id));
+        // Har LiveScore ek match ko represent karta hai.
+        matches.add(String(liveScore.matchId?._id || liveScore.matchId));
 
         recentMatches.push({
-          matchId: match?._id || liveScore._id,
+          matchId: match?._id || liveScore.matchId,
           opponent: match?.opponent || liveScore.opponent || "Opponent",
           date: match?.date || liveScore.createdAt,
-          format: liveScore.format,
-          status: liveScore.status,
+          format: match?.format || liveScore.format,
+          status: match?.status || liveScore.status,
 
           runs: matchRuns,
           balls: matchBalls,
 
+          // Is player ne is match mein kitni batting innings kheli.
+          innings: matchBattingInnings,
+
           wickets: matchBowlingWickets,
           bowlingRuns: matchBowlingRuns,
           bowlingBalls: matchBowlingBalls,
-
-          innings: inningsList.length,
         });
       }
     }
@@ -456,9 +469,14 @@ export const getPlayerCareer = async (req, res) => {
     // CALCULATE BATTING STATS
     // ======================================
 
+    const dismissedInnings = Math.max(
+      0,
+      battingInnings - notOuts
+    );
+
     const average =
-      dismissals > 0
-        ? Number((runs / dismissals).toFixed(2))
+      dismissedInnings > 0
+        ? Number((runs / dismissedInnings).toFixed(2))
         : null;
 
     const strikeRate =

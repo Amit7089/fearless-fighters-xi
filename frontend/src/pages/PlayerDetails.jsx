@@ -1,8 +1,7 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -16,257 +15,84 @@ import {
   Crosshair,
   TrendingUp,
   RefreshCw,
-  Swords,
-  Award,
-  Zap,
   ChevronRight,
-  CheckCircle2,
-  AlertCircle,
-  Flame,
   Crown,
-  Star,
+  Zap,
+  Award,
+  BarChart3,
+  CircleDot,
 } from "lucide-react";
 
 const API_BASE = (
   import.meta.env.VITE_API_URL || "http://localhost:5000"
 ).replace(/\/$/, "");
 
-const TABS = [
-  { name: "Overview", icon: Activity },
-  { name: "Batting", icon: Target },
-  { name: "Bowling", icon: Crosshair },
-  { name: "Fielding", icon: Shield },
-];
+const tabs = ["Overview", "Batting", "Bowling", "Fielding"];
 
 const normalizePlayer = (player) => ({
   ...player,
   id: String(player._id || player.id),
-  name: player.name || "Unknown Player",
+  name: player.name || "",
   role: player.role || "Player",
-  jersey: player.jersey ?? "",
-  position: player.position || "Not specified",
-  battingStyle: player.battingStyle || "Not added",
-  bowlingStyle: player.bowlingStyle || "Not added",
+  jersey: String(player.jersey ?? ""),
+  position: player.position || "",
+  battingStyle: player.battingStyle || "",
+  bowlingStyle: player.bowlingStyle || "",
   photo: player.photo || "",
 });
 
-const getPhotoUrl = (photo) => {
-  if (!photo) return "";
-
-  if (
-    photo.startsWith("http://") ||
-    photo.startsWith("https://") ||
-    photo.startsWith("data:")
-  ) {
-    return photo;
-  }
-
-  return `${API_BASE}/${photo.replace(/^\/+/, "")}`;
+const formatValue = (value) => {
+  if (value === null || value === undefined || value === "") return "—";
+  return value;
 };
 
-const formatNumber = (value, digits = 2) => {
-  if (value === null || value === undefined || value === "") {
-    return "—";
-  }
-
-  const number = Number(value);
-
-  if (!Number.isFinite(number)) return "—";
-
-  return Number.isInteger(number) ? number : number.toFixed(digits);
-};
-
-const formatDate = (date) => {
-  if (!date) return "Date not added";
-
-  const parsed = new Date(date);
-
-  if (Number.isNaN(parsed.getTime())) return date;
-
-  return parsed.toLocaleDateString("en-IN", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-};
-
-// ==========================================
-// SECTION TITLE
-// ==========================================
-
-function SectionTitle({ eyebrow, title, description, action }) {
+function SectionHeading({ eyebrow, title, description, right }) {
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <p className="text-[10px] font-black tracking-[3px] text-red-500">
+        <p className="text-[10px] font-black uppercase tracking-[3px] text-red-500">
           {eyebrow}
         </p>
-
-        <h2 className="mt-2 text-2xl font-black text-white sm:text-3xl">
+        <h2 className="mt-2 text-2xl font-black tracking-tight text-white sm:text-3xl">
           {title}
         </h2>
-
         {description && (
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-500">
-            {description}
-          </p>
+          <p className="mt-2 text-sm text-gray-500">{description}</p>
         )}
       </div>
-
-      {action}
+      {right}
     </div>
   );
 }
-
-// ==========================================
-// STAT CARD
-// ==========================================
-
-function MetricCard({
-  label,
-  value,
-  icon: Icon,
-  color = "red",
-  subtext,
-}) {
-  const colors = {
-    red: "text-red-400 bg-red-500/10 border-red-500/20",
-    yellow: "text-yellow-400 bg-yellow-500/10 border-yellow-500/20",
-    green: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
-    blue: "text-blue-400 bg-blue-500/10 border-blue-500/20",
-    purple: "text-purple-400 bg-purple-500/10 border-purple-500/20",
-  };
-
-  return (
-    <motion.div
-      whileHover={{ y: -5 }}
-      transition={{ duration: 0.25 }}
-      className="group relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#12151d] p-5 transition hover:border-red-500/30 hover:shadow-[0_15px_40px_rgba(220,38,38,0.08)]"
-    >
-      <div className="absolute -right-8 -top-8 h-28 w-28 rounded-full bg-red-500/[0.04] blur-2xl transition group-hover:bg-red-500/[0.12]" />
-
-      <div className="relative flex items-center justify-between gap-3">
-        <span className="text-[10px] font-black tracking-[1.5px] text-gray-500">
-          {label.toUpperCase()}
-        </span>
-
-        <div
-          className={`rounded-xl border p-2 ${
-            colors[color] || colors.red
-          }`}
-        >
-          <Icon size={17} />
-        </div>
-      </div>
-
-      <p className="relative mt-5 break-words text-3xl font-black tracking-tight text-white sm:text-4xl">
-        {value ?? "—"}
-      </p>
-
-      {subtext && (
-        <p className="mt-2 text-[10px] font-medium text-gray-500">
-          {subtext}
-        </p>
-      )}
-
-      <div className="mt-5 h-[2px] w-8 rounded-full bg-red-500/40 transition-all duration-500 group-hover:w-full group-hover:bg-red-500" />
-    </motion.div>
-  );
-}
-
-// ==========================================
-// DETAIL ROW
-// ==========================================
-
-function DetailRow({ label, value }) {
-  const displayValue =
-    value !== null && value !== undefined && value !== ""
-      ? value
-      : "Not added";
-
-  return (
-    <div className="flex items-center justify-between gap-4 border-b border-white/[0.06] py-4 last:border-0">
-      <span className="text-xs text-gray-500 sm:text-sm">
-        {label}
-      </span>
-
-      <span className="max-w-[60%] text-right text-xs font-bold text-gray-200 sm:text-sm">
-        {displayValue}
-      </span>
-    </div>
-  );
-}
-
-// ==========================================
-// EMPTY RECORD
-// ==========================================
-
-function EmptyRecord({
-  title,
-  description,
-  icon: Icon = Activity,
-}) {
-  return (
-    <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-5 py-12 text-center">
-      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04]">
-        <Icon size={27} className="text-gray-500" />
-      </div>
-
-      <h3 className="mt-5 font-black text-gray-300">
-        {title}
-      </h3>
-
-      <p className="mx-auto mt-2 max-w-md text-xs leading-6 text-gray-500">
-        {description}
-      </p>
-    </div>
-  );
-}
-
-// ==========================================
-// LOADING SCREEN
-// ==========================================
 
 function LoadingScreen() {
   return (
     <div className="flex min-h-[75vh] flex-col items-center justify-center bg-[#08090d] text-white">
       <div className="relative">
         <div className="h-16 w-16 animate-spin rounded-full border-2 border-white/10 border-t-red-500" />
-
         <Shield
           size={24}
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-red-500"
         />
       </div>
-
       <h2 className="mt-6 text-sm font-black tracking-[3px]">
         LOADING PLAYER PROFILE
       </h2>
-
       <p className="mt-2 text-xs text-gray-500">
-        Fetching career statistics...
+        Fetching player information...
       </p>
     </div>
   );
 }
 
-// ==========================================
-// ERROR SCREEN
-// ==========================================
-
 function ErrorScreen({ message, onRetry }) {
   return (
     <div className="flex min-h-[75vh] flex-col items-center justify-center bg-[#08090d] px-5 text-center text-white">
-      <AlertCircle size={58} className="text-red-500" />
-
-      <h1 className="mt-6 text-3xl font-black">
-        Unable to Load Profile
-      </h1>
-
+      <Shield size={55} className="text-red-500" />
+      <h1 className="mt-6 text-3xl font-black">Unable to Load Profile</h1>
       <p className="mt-3 max-w-md text-sm leading-7 text-gray-500">
         {message}
       </p>
-
       <button
         onClick={onRetry}
         className="mt-7 inline-flex items-center gap-2 rounded-xl bg-red-600 px-6 py-3 text-sm font-bold transition hover:bg-red-500"
@@ -274,7 +100,6 @@ function ErrorScreen({ message, onRetry }) {
         <RefreshCw size={16} />
         Try Again
       </button>
-
       <Link
         to="/players"
         className="mt-5 text-xs font-bold text-gray-400 hover:text-white"
@@ -285,23 +110,14 @@ function ErrorScreen({ message, onRetry }) {
   );
 }
 
-// ==========================================
-// NOT FOUND SCREEN
-// ==========================================
-
 function NotFoundScreen() {
   return (
     <div className="flex min-h-[75vh] flex-col items-center justify-center bg-[#08090d] px-5 text-center text-white">
       <UserRound size={65} className="text-gray-600" />
-
-      <h1 className="mt-6 text-3xl font-black">
-        Player Not Found
-      </h1>
-
+      <h1 className="mt-6 text-3xl font-black">Player Not Found</h1>
       <p className="mt-3 text-sm text-gray-500">
         The requested player profile is not available.
       </p>
-
       <Link
         to="/players"
         className="mt-7 rounded-xl bg-red-600 px-6 py-3 text-sm font-bold transition hover:bg-red-700"
@@ -312,279 +128,86 @@ function NotFoundScreen() {
   );
 }
 
-// ==========================================
-// RECENT MATCH CARD
-// ==========================================
-
-function MatchCard({ match, index }) {
+function StatLine({ label, value, highlight = false }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.06 }}
-      className="group rounded-2xl border border-white/[0.08] bg-[#12151d] p-5 transition hover:border-red-500/30"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="flex items-center justify-between gap-4 border-b border-white/[0.07] py-4 last:border-0">
+      <span className="text-sm text-gray-400">{label}</span>
+      <span
+        className={`text-right text-sm font-bold ${
+          highlight ? "text-red-400" : "text-white"
+        }`}
+      >
+        {formatValue(value)}
+      </span>
+    </div>
+  );
+}
+
+function PerformanceTable({ title, subtitle, icon: Icon, rows }) {
+  return (
+    <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11141c]">
+      <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-5 sm:px-7">
+        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
+          <Icon size={19} />
+        </div>
         <div>
-          <p className="text-[9px] font-black tracking-[2px] text-gray-500">
-            MATCH {index + 1}
-          </p>
-
-          <h3 className="mt-2 text-base font-black text-white">
-            vs {match.opponent || "Opponent"}
-          </h3>
-
-          <p className="mt-1 text-[11px] text-gray-500">
-            {formatDate(match.date)}
-            {match.format ? ` • ${match.format}` : ""}
-          </p>
-        </div>
-
-        <span
-          className={`rounded-full border px-3 py-1 text-[9px] font-black tracking-wider ${
-            match.status === "Completed"
-              ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-              : match.status === "Live"
-                ? "border-red-500/20 bg-red-500/10 text-red-400"
-                : "border-white/10 bg-white/[0.04] text-gray-400"
-          }`}
-        >
-          {match.status || "Recorded"}
-        </span>
-      </div>
-
-      <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl bg-white/[0.035] p-3">
-          <p className="text-[9px] font-bold text-gray-500">
-            BATTING
-          </p>
-
-          <p className="mt-1 text-xl font-black text-white">
-            {match.runs ?? "—"}
-
-            <span className="ml-1 text-[10px] font-medium text-gray-500">
-              ({match.balls ?? 0} balls)
-            </span>
-          </p>
-        </div>
-
-        <div className="rounded-xl bg-white/[0.035] p-3">
-          <p className="text-[9px] font-bold text-gray-500">
-            WICKETS
-          </p>
-
-          <p className="mt-1 text-xl font-black text-white">
-            {match.wickets ?? 0}
-          </p>
-        </div>
-
-        <div className="rounded-xl bg-white/[0.035] p-3">
-          <p className="text-[9px] font-bold text-gray-500">
-            BOWLING RUNS
-          </p>
-
-          <p className="mt-1 text-xl font-black text-white">
-            {match.bowlingRuns ?? 0}
-          </p>
-        </div>
-
-        <div className="rounded-xl bg-white/[0.035] p-3">
-          <p className="text-[9px] font-bold text-gray-500">
-            BOWLING BALLS
-          </p>
-
-          <p className="mt-1 text-xl font-black text-white">
-            {match.bowlingBalls ?? 0}
-          </p>
+          <h3 className="font-black text-white">{title}</h3>
+          <p className="mt-1 text-[11px] text-gray-500">{subtitle}</p>
         </div>
       </div>
 
-      <div className="mt-4 flex items-center justify-between border-t border-white/[0.06] pt-3">
-        <span className="text-[10px] text-gray-500">
-          {match.innings ?? 0} innings recorded
-        </span>
-
-        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-red-400">
-          Match record <ChevronRight size={13} />
-        </span>
-      </div>
-    </motion.div>
-  );
-}
-
-// ==========================================
-// MILESTONE RECORD CARD
-// ==========================================
-
-function MilestoneRecordCard({ record, type, index }) {
-  const isBatting = type === "batting";
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.06 }}
-      className="rounded-xl border border-white/[0.07] bg-[#0c0e14] p-4 transition hover:border-red-500/30"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs font-bold text-gray-300">
-          vs {record.opponent || "Opponent"}
-        </p>
-
-        <span className="text-[9px] text-gray-500">
-          {formatDate(record.date)}
-        </span>
-      </div>
-
-      <p className="mt-4 text-3xl font-black text-red-400">
-        {isBatting
-          ? `${record.runs} Runs`
-          : `${record.wickets} Wickets`}
-      </p>
-
-      <p className="mt-2 text-[10px] leading-5 text-gray-500">
-        {isBatting
-          ? `${record.balls ?? 0} Balls • ${record.fours ?? 0} Fours • ${record.sixes ?? 0} Sixes`
-          : `${record.runsConceded ?? 0} Runs Conceded • ${record.overs ?? "0.0"} Overs`}
-      </p>
-
-      <div className="mt-3 flex items-center justify-between border-t border-white/[0.06] pt-3">
-        <span className="text-[9px] font-bold text-gray-500">
-          INNINGS {record.innings ?? "—"}
-        </span>
-
-        <span className="text-[9px] font-bold text-emerald-400">
-          MILESTONE ACHIEVED
-        </span>
-      </div>
-    </motion.div>
-  );
-}
-
-// ==========================================
-// CAREER MILESTONE SECTION
-// ==========================================
-
-function CareerMilestones({ milestones }) {
-  const records = milestones?.records || {};
-
-  const milestoneGroups = [
-    {
-      title: "Half Centuries",
-      subtitle: "50 to 99 runs in an innings",
-      value: milestones?.fifties ?? 0,
-      records: records.fifties || [],
-      type: "batting",
-      icon: Target,
-      color: "blue",
-      accent: "text-blue-400",
-    },
-    {
-      title: "Centuries",
-      subtitle: "100 or more runs in an innings",
-      value: milestones?.centuries ?? 0,
-      records: records.centuries || [],
-      type: "batting",
-      icon: Crown,
-      color: "yellow",
-      accent: "text-yellow-400",
-    },
-    {
-      title: "Five Wicket Hauls",
-      subtitle: "5 or more wickets in an innings",
-      value: milestones?.fiveWicketHauls ?? 0,
-      records: records.fiveWicketHauls || [],
-      type: "bowling",
-      icon: Crosshair,
-      color: "green",
-      accent: "text-emerald-400",
-    },
-  ];
-
-  return (
-    <section className="mx-auto max-w-7xl px-5 pb-14">
-      <SectionTitle
-        eyebrow="CAREER ACHIEVEMENTS"
-        title="Career Milestones"
-        description="Special performances achieved by this player in recorded matches."
-      />
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        {milestoneGroups.map((item) => (
-          <MetricCard
-            key={item.title}
-            label={item.title}
-            value={item.value}
-            icon={item.icon}
-            color={item.color}
-            subtext={item.subtitle}
+      <div className="px-5 sm:px-7">
+        {rows.map(([label, value, highlight], index) => (
+          <StatLine
+            key={`${label}-${index}`}
+            label={label}
+            value={value}
+            highlight={highlight}
           />
         ))}
       </div>
-
-      <div className="mt-8 grid gap-5 lg:grid-cols-3">
-        {milestoneGroups.map((group) => {
-          const Icon = group.icon;
-
-          return (
-            <div
-              key={group.title}
-              className="overflow-hidden rounded-2xl border border-white/10 bg-[#12151d] p-5"
-            >
-              <div className="flex items-center gap-3">
-                <div className="rounded-xl border border-white/10 bg-white/[0.04] p-3">
-                  <Icon size={21} className={group.accent} />
-                </div>
-
-                <div>
-                  <h3 className="text-sm font-black text-white">
-                    {group.title}
-                  </h3>
-
-                  <p className="mt-1 text-[10px] text-gray-500">
-                    {group.value} achieved
-                  </p>
-                </div>
-              </div>
-
-              {group.records.length > 0 ? (
-                <div className="mt-5 space-y-3">
-                  {group.records.map((record, index) => (
-                    <MilestoneRecordCard
-                      key={`${record.matchId || "record"}-${index}`}
-                      record={record}
-                      type={group.type}
-                      index={index}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="mt-5 rounded-xl border border-dashed border-white/10 px-4 py-8 text-center">
-                  <Star
-                    size={25}
-                    className="mx-auto text-gray-600"
-                  />
-
-                  <p className="mt-3 text-xs font-bold text-gray-400">
-                    No Milestone Yet
-                  </p>
-
-                  <p className="mt-1 text-[10px] text-gray-600">
-                    Future match performances will appear here.
-                  </p>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
+    </div>
   );
 }
 
-// ==========================================
-// MAIN PLAYER DETAILS PAGE
-// ==========================================
+function EmptyRecord({ title, description }) {
+  return (
+    <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] px-5 py-12 text-center">
+      <Activity size={32} className="mx-auto text-gray-600" />
+      <h3 className="mt-4 font-bold text-gray-300">{title}</h3>
+      <p className="mx-auto mt-2 max-w-sm text-xs leading-6 text-gray-500">
+        {description}
+      </p>
+    </div>
+  );
+}
+
+function HighlightStat({ label, value, icon: Icon, primary = false }) {
+  return (
+    <div
+      className={`relative min-w-0 px-4 py-5 sm:px-6 ${
+        primary ? "bg-red-600" : "bg-white/[0.025]"
+      }`}
+    >
+      <div className="flex items-center gap-2">
+        <Icon
+          size={14}
+          className={primary ? "text-white/70" : "text-red-400"}
+        />
+        <span
+          className={`text-[9px] font-black uppercase tracking-[1.5px] ${
+            primary ? "text-white/70" : "text-gray-500"
+          }`}
+        >
+          {label}
+        </span>
+      </div>
+      <p className="mt-3 truncate text-3xl font-black tracking-tight text-white sm:text-4xl">
+        {formatValue(value)}
+      </p>
+    </div>
+  );
+}
 
 export default function PlayerDetails() {
   const { id } = useParams();
@@ -596,17 +219,7 @@ export default function PlayerDetails() {
   const [error, setError] = useState("");
   const [notFound, setNotFound] = useState(false);
 
-  // ========================================
-  // FETCH PLAYER CAREER
-  // ========================================
-
-  const fetchPlayer = useCallback(async () => {
-    if (!id) {
-      setNotFound(true);
-      setLoading(false);
-      return;
-    }
-
+  const fetchPlayer = async () => {
     try {
       setLoading(true);
       setError("");
@@ -626,15 +239,12 @@ export default function PlayerDetails() {
       }
 
       if (!response.ok || result.success === false) {
-        throw new Error(
-          result.message || "Unable to load player career."
-        );
+        throw new Error(result.message || "Unable to load player career.");
       }
 
       const playerData = result.player || result.data?.player;
-      const careerData = result.career || result.data?.career;
 
-      if (!playerData || !(playerData._id || playerData.id)) {
+      if (!playerData || (!playerData._id && !playerData.id)) {
         setNotFound(true);
         setPlayer(null);
         setCareer(null);
@@ -642,154 +252,162 @@ export default function PlayerDetails() {
       }
 
       setPlayer(normalizePlayer(playerData));
-      setCareer(careerData || {});
+      setCareer(result.career || result.data?.career || null);
     } catch (err) {
       console.error("Player Career API Error:", err);
-
       setError(
-        err.message ||
-          "Backend server se connection nahi ho pa raha hai."
+        err.message || "Backend server se connection nahi ho pa raha hai."
       );
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  };
 
   useEffect(() => {
     fetchPlayer();
     setActiveTab("Overview");
-  }, [fetchPlayer]);
+  }, [id]);
 
   if (loading) return <LoadingScreen />;
 
   if (error) {
-    return (
-      <ErrorScreen
-        message={error}
-        onRetry={fetchPlayer}
-      />
-    );
+    return <ErrorScreen message={error} onRetry={fetchPlayer} />;
   }
 
-  if (notFound || !player) {
-    return <NotFoundScreen />;
-  }
-
-  // ========================================
-  // CAREER DATA
-  // ========================================
+  if (notFound || !player) return <NotFoundScreen />;
 
   const batting = career?.batting || {};
   const bowling = career?.bowling || {};
   const fielding = career?.fielding || {};
-  const milestones = career?.milestones || {};
-
-  const recentMatches = Array.isArray(career?.recentMatches)
-    ? career.recentMatches
-    : [];
-
-  const achievements = Array.isArray(player.achievements)
-    ? player.achievements
-    : [];
 
   const matches = career?.matches ?? 0;
-  const runs = batting.runs ?? 0;
-  const wickets = bowling.wickets ?? 0;
-  const average = batting.average;
   const innings = batting.innings ?? 0;
+  const runs = batting.runs ?? 0;
+  const average = batting.average;
+  const strikeRate = batting.strikeRate;
+  const highestScore = batting.highestScore ?? 0;
+  const notOuts = batting.notOuts ?? 0;
+  const dismissals = batting.dismissals ?? 0;
 
-  const hasBattingData = innings > 0;
-  const hasBowlingData = (bowling.innings ?? 0) > 0;
-  const hasFieldingData = fielding.tracked === true;
-
-  const battingStats = [
-    ["Matches", matches],
-    ["Innings", batting.innings ?? 0],
-    ["Total Runs", batting.runs ?? 0],
-    ["Highest Score", batting.highestScore ?? 0],
-    ["Batting Average", formatNumber(batting.average)],
-    ["Strike Rate", formatNumber(batting.strikeRate)],
-    ["Balls Faced", batting.balls ?? 0],
-    ["Fours", batting.fours ?? 0],
-    ["Sixes", batting.sixes ?? 0],
-    ["Not Outs", batting.notOuts ?? 0],
-  ];
-
-  const bowlingStats = [
-    ["Innings", bowling.innings ?? 0],
-    ["Overs", bowling.overs ?? "0.0"],
-    ["Legal Balls", bowling.legalBalls ?? 0],
-    ["Wickets", bowling.wickets ?? 0],
-    ["Runs Conceded", bowling.runsConceded ?? 0],
-    ["Economy Rate", formatNumber(bowling.economy)],
-    ["Bowling Average", formatNumber(bowling.bowlingAverage)],
-  ];
+  const wickets = bowling.wickets ?? 0;
+  const overs = bowling.overs ?? "0.0";
+  const economy = bowling.economy;
+  const bowlingAverage = bowling.bowlingAverage;
+  const bestBowling = bowling.bestBowling ?? "—";
 
   const displayName = player.name || "Unknown Player";
   const nameParts = displayName.trim().split(/\s+/);
-  const firstName = nameParts[0] || displayName;
+  const firstName = nameParts[0];
   const remainingName = nameParts.slice(1).join(" ");
 
   const role = player.role || "Player";
   const position = player.position || "Not specified";
-  const photoUrl = getPhotoUrl(player.photo);
 
-  // ========================================
-  // PAGE UI
-  // ========================================
+  const hasBattingData = Number(innings) > 0;
+  const hasBowlingData = Number(bowling.innings || 0) > 0;
+
+  const hasFieldingData =
+    Boolean(fielding.tracked) &&
+    [fielding.catches, fielding.runOuts, fielding.stumpings].some(
+      (value) => value !== null && value !== undefined
+    );
+
+  const recentMatches = career?.recentMatches || [];
+  const achievements = player.achievements || [];
+
+  const photoUrl = player.photo
+    ? player.photo.startsWith("http") || player.photo.startsWith("data:")
+      ? player.photo
+      : `${API_BASE}/${player.photo.replace(/^\//, "")}`
+    : "";
+
+  const battingRows = [
+    ["Matches Played", matches],
+    ["Batting Innings", innings],
+    ["Total Runs", runs, true],
+    ["Highest Score", highestScore],
+    ["Not Outs", notOuts],
+    ["Dismissals", dismissals],
+    ["Batting Average", average],
+    ["Strike Rate", strikeRate],
+    ["Balls Faced", batting.balls],
+    ["Fours", batting.fours],
+    ["Sixes", batting.sixes],
+  ];
+
+  const bowlingRows = [
+    ["Matches Played", matches],
+    ["Bowling Innings", bowling.innings],
+    ["Overs", overs],
+    ["Runs Conceded", bowling.runsConceded],
+    ["Wickets", wickets, true],
+    ["Bowling Average", bowlingAverage],
+    ["Economy Rate", economy],
+    ["Best Bowling", bestBowling],
+    ["Legal Balls", bowling.legalBalls],
+  ];
+
+  const fieldingRows = [
+    ["Catches", fielding.catches],
+    ["Run Outs", fielding.runOuts],
+    ["Stumpings", fielding.stumpings],
+  ];
 
   return (
-    <main className="min-h-screen overflow-hidden bg-[#08090d] text-white">
+    <main className="min-h-screen overflow-hidden bg-[#080a0f] text-white">
+      {/* Background decoration */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden">
+        <div className="absolute -right-48 top-20 h-[500px] w-[500px] rounded-full bg-red-600/[0.07] blur-[130px]" />
+        <div className="absolute -left-48 top-[600px] h-[400px] w-[400px] rounded-full bg-orange-600/[0.035] blur-[120px]" />
+      </div>
 
-      {/* ==================================
-          PROFILE HERO
-      ================================== */}
+      {/* Player Hero */}
+      <section className="relative border-b border-white/[0.07] bg-[#10131b]">
+        <div className="absolute inset-0 opacity-[0.12]">
+          <div
+            className="h-full w-full"
+            style={{
+              backgroundImage:
+                "linear-gradient(135deg, transparent 49.5%, rgba(255,255,255,.08) 50%, transparent 50.5%)",
+              backgroundSize: "48px 48px",
+            }}
+          />
+        </div>
 
-      <section className="relative overflow-hidden border-b border-white/[0.08] bg-[#10131b]">
-        <div className="pointer-events-none absolute -right-40 -top-40 h-[500px] w-[500px] rounded-full bg-red-600/[0.10] blur-[120px]" />
-
-        <div className="pointer-events-none absolute bottom-0 left-0 h-72 w-72 rounded-full bg-orange-600/[0.05] blur-[100px]" />
-
-        <div className="relative mx-auto max-w-7xl px-5 pb-14 pt-7 sm:pb-20">
-
-          <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="relative mx-auto max-w-7xl px-5 pb-12 pt-6 sm:pb-16">
+          <div className="flex items-center justify-between gap-4">
             <Link
               to="/players"
-              className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-gray-400 transition hover:text-red-400"
+              className="inline-flex items-center gap-2 text-xs font-bold tracking-wider text-gray-400 transition hover:text-white"
             >
               <ArrowLeft size={16} />
-              ALL PLAYERS
+              BACK TO SQUAD
             </Link>
 
-            <span className="text-[10px] font-bold tracking-[3px] text-gray-600">
-              FF XI / PLAYER PROFILE
+            <span className="hidden text-[10px] font-black tracking-[3px] text-gray-600 sm:block">
+              FEARLESS FIGHTERS XI / PLAYER PROFILE
             </span>
           </div>
 
-          <div className="mt-10 grid items-center gap-10 lg:grid-cols-[1.15fr_0.85fr]">
-
-            {/* PLAYER INFORMATION */}
-
+          <div className="mt-10 grid items-center gap-9 lg:grid-cols-[1fr_390px]">
             <motion.div
-              initial={{ opacity: 0, x: -30 }}
+              initial={{ opacity: 0, x: -25 }}
               animate={{ opacity: 1, x: 0 }}
               transition={{ duration: 0.6 }}
             >
               <div className="inline-flex items-center gap-2 rounded-full border border-red-500/20 bg-red-500/[0.08] px-4 py-2">
-                <Shield size={14} className="text-red-500" />
-
-                <span className="text-[10px] font-black tracking-[2px] text-red-400">
-                  FEARLESS FIGHTERS XI
+                <Shield size={14} className="text-red-400" />
+                <span className="text-[10px] font-black tracking-[2px] text-red-300">
+                  OFFICIAL TEAM PLAYER
                 </span>
               </div>
 
-              <p className="mt-9 text-xs font-black tracking-[4px] text-gray-500">
-                OFFICIAL PLAYER PROFILE
+              <p className="mt-8 text-xs font-bold tracking-[4px] text-gray-500">
+                THE FEARLESS ONE
               </p>
 
-              <h1 className="mt-4 break-words text-5xl font-black uppercase leading-[0.98] tracking-tight sm:text-7xl xl:text-8xl">
+              <h1 className="mt-3 break-words text-5xl font-black uppercase leading-[0.95] tracking-tight sm:text-7xl xl:text-8xl">
                 {firstName}
-
                 {remainingName && (
                   <span className="mt-2 block text-red-500">
                     {remainingName}
@@ -797,66 +415,58 @@ export default function PlayerDetails() {
                 )}
               </h1>
 
-              <div className="mt-7 flex flex-wrap gap-2">
-                <span className="rounded-lg bg-red-600 px-4 py-2.5 text-xs font-black text-white">
+              <div className="mt-7 flex flex-wrap items-center gap-2">
+                <span className="rounded-md bg-red-600 px-4 py-2 text-xs font-black text-white">
                   {role}
                 </span>
-
-                <span className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2.5 text-xs font-bold text-gray-300">
+                <span className="rounded-md border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-bold text-gray-300">
                   {position}
                 </span>
-
                 {player.badge && (
-                  <span className="rounded-lg border border-yellow-500/20 bg-yellow-500/[0.08] px-4 py-2.5 text-xs font-bold text-yellow-400">
+                  <span className="rounded-md border border-yellow-500/20 bg-yellow-500/[0.08] px-4 py-2 text-xs font-bold text-yellow-400">
+                    <Crown size={12} className="mr-1 inline" />
                     {player.badge}
-                  </span>
-                )}
-
-                {player.isActive && (
-                  <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.08] px-3 py-2.5 text-[10px] font-bold text-emerald-400">
-                    <CheckCircle2 size={13} />
-                    ACTIVE PLAYER
                   </span>
                 )}
               </div>
 
-              <div className="mt-10 grid max-w-lg grid-cols-2 gap-3">
-                <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
+              <div className="mt-9 flex flex-wrap items-center gap-7">
+                <div>
                   <p className="text-[9px] font-black tracking-[2px] text-gray-500">
                     JERSEY NUMBER
                   </p>
-
-                  <p className="mt-2 text-4xl font-black">
+                  <p className="mt-1 text-4xl font-black text-white">
                     #{player.jersey || "—"}
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
+                <div className="h-12 w-px bg-white/10" />
+
+                <div>
                   <p className="text-[9px] font-black tracking-[2px] text-gray-500">
                     TEAM
                   </p>
-
-                  <p className="mt-3 text-sm font-black text-red-400">
+                  <p className="mt-2 text-sm font-black tracking-wide text-red-400">
                     FEARLESS FIGHTERS XI
                   </p>
                 </div>
               </div>
+
+              <div className="mt-9 flex items-center gap-2 text-[10px] font-bold tracking-[2px] text-gray-500">
+                <CircleDot size={12} className="text-red-500" />
+                PLAY FEARLESS. FIGHT TILL THE END.
+              </div>
             </motion.div>
 
-            {/* PLAYER IMAGE */}
-
             <motion.div
-              initial={{ opacity: 0, scale: 0.92 }}
+              initial={{ opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.7 }}
-              className="relative mx-auto w-full max-w-[420px]"
+              className="relative mx-auto w-full max-w-[390px]"
             >
-              <div className="absolute inset-5 rounded-full bg-red-600/20 blur-[90px]" />
+              <div className="absolute inset-6 rounded-full bg-red-600/20 blur-[90px]" />
 
-              <motion.div
-                whileHover={{ y: -6 }}
-                className="relative aspect-[4/5] overflow-hidden rounded-[28px] border border-white/10 bg-gradient-to-br from-[#29232b] via-[#171923] to-[#090a0e] shadow-2xl shadow-red-950/20"
-              >
+              <div className="relative aspect-[4/5] overflow-hidden rounded-[28px] border border-white/10 bg-gradient-to-br from-[#29232b] via-[#171923] to-[#090a0e] shadow-2xl shadow-black/40">
                 {photoUrl ? (
                   <motion.img
                     src={photoUrl}
@@ -865,19 +475,15 @@ export default function PlayerDetails() {
                     initial={{ scale: 1.08 }}
                     animate={{ scale: 1 }}
                     transition={{ duration: 1 }}
-                    onError={(event) => {
-                      event.currentTarget.style.display = "none";
-                    }}
                   />
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center">
                     <UserRound
-                      size={150}
+                      size={145}
                       strokeWidth={0.8}
                       className="text-white/10"
                     />
-
-                    <p className="mt-5 text-[10px] font-black tracking-[4px] text-gray-600">
+                    <p className="mt-4 text-[10px] font-black tracking-[4px] text-gray-600">
                       PLAYER IMAGE
                     </p>
                   </div>
@@ -885,133 +491,87 @@ export default function PlayerDetails() {
 
                 <div className="absolute inset-0 bg-gradient-to-t from-[#08090d] via-transparent to-transparent" />
 
-                <div className="absolute bottom-7 left-7 right-7 flex items-end justify-between">
+                <div className="absolute bottom-6 left-6 right-6 flex items-end justify-between">
                   <div>
-                    <p className="text-[10px] font-black tracking-[4px] text-red-400">
+                    <p className="text-[10px] font-black tracking-[3px] text-red-400">
                       FEARLESS FIGHTERS
                     </p>
-
-                    <p className="mt-1 text-5xl font-black">
+                    <p className="mt-1 text-6xl font-black">
                       {player.jersey || "XI"}
                     </p>
                   </div>
-
-                  <Trophy size={38} className="text-white/60" />
+                  <Trophy size={35} className="text-white/70" />
                 </div>
-              </motion.div>
+              </div>
             </motion.div>
-
           </div>
         </div>
       </section>
 
-      {/* ==================================
-          CAREER OVERVIEW
-      ================================== */}
-
-      <section className="mx-auto max-w-7xl px-5 py-14">
-        <SectionTitle
-          eyebrow="CAREER OVERVIEW"
-          title="PLAYER PERFORMANCE"
-          description="Real match statistics from the Fearless Fighters XI scoring system."
-          action={
-            <button
-              onClick={fetchPlayer}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-xs font-bold text-gray-300 transition hover:border-red-500/30 hover:text-red-400"
-            >
-              <RefreshCw size={14} />
-              Refresh Stats
-            </button>
-          }
+      {/* Career Highlights */}
+      <section className="relative mx-auto max-w-7xl px-5 pt-12">
+        <SectionHeading
+          eyebrow="CAREER AT A GLANCE"
+          title="Performance Highlights"
+          description="A quick look at the player's career numbers."
         />
 
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <MetricCard
+        <div className="grid grid-cols-2 overflow-hidden rounded-2xl border border-white/[0.08] sm:grid-cols-4">
+          <HighlightStat
             label="Matches"
             value={matches}
             icon={CalendarDays}
-            color="blue"
-            subtext="Matches played"
           />
-
-          <MetricCard
+          <HighlightStat
             label="Total Runs"
             value={runs}
             icon={Target}
-            color="red"
-            subtext="Career runs"
+            primary
           />
-
-          <MetricCard
+          <HighlightStat
             label="Wickets"
             value={wickets}
             icon={Trophy}
-            color="yellow"
-            subtext="Career wickets"
           />
-
-          <MetricCard
+          <HighlightStat
             label="Batting Average"
-            value={formatNumber(average)}
+            value={average}
             icon={TrendingUp}
-            color="green"
-            subtext="Runs per dismissal"
           />
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {[
-            ["HIGHEST SCORE", batting.highestScore ?? 0],
-            ["STRIKE RATE", formatNumber(batting.strikeRate)],
-            ["FOURS", batting.fours ?? 0],
-            ["SIXES", batting.sixes ?? 0],
-          ].map(([label, value]) => (
-            <div
-              key={label}
-              className="rounded-2xl border border-white/[0.08] bg-[#12151d] p-4"
-            >
-              <p className="text-[9px] font-black tracking-[1.5px] text-gray-500">
-                {label}
-              </p>
-
-              <p className="mt-2 text-2xl font-black text-white">
-                {value}
-              </p>
-            </div>
-          ))}
         </div>
       </section>
 
-      {/* ==================================
-          CAREER MILESTONES
-      ================================== */}
+      {/* Main Performance Area */}
+      <section className="relative mx-auto max-w-7xl px-5 py-14">
+        <div className="flex flex-col gap-5 border-b border-white/10 sm:flex-row sm:items-end sm:justify-between">
+          <div className="pb-5">
+            <p className="text-[10px] font-black tracking-[3px] text-red-500">
+              PLAYER STATISTICS
+            </p>
+            <h2 className="mt-2 text-3xl font-black text-white sm:text-4xl">
+              Career Performance
+            </h2>
+            <p className="mt-2 text-sm text-gray-500">
+              Complete match records and individual performance.
+            </p>
+          </div>
 
-      <CareerMilestones milestones={milestones} />
-
-      {/* ==================================
-          PROFILE TABS
-      ================================== */}
-
-      <section className="mx-auto max-w-7xl px-5">
-        <div className="rounded-t-2xl border border-white/[0.08] bg-[#10131b] px-3 pt-3">
-          <div className="premium-scroll flex gap-2 overflow-x-auto">
-            {TABS.map(({ name, icon: Icon }) => (
+          <div className="premium-scroll flex gap-1 overflow-x-auto">
+            {tabs.map((tab) => (
               <button
-                key={name}
-                onClick={() => setActiveTab(name)}
-                className={`relative flex shrink-0 items-center gap-2 rounded-t-xl px-5 py-4 text-xs font-black transition ${
-                  activeTab === name
-                    ? "bg-[#08090d] text-red-400"
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                className={`relative shrink-0 px-5 py-4 text-xs font-black transition ${
+                  activeTab === tab
+                    ? "text-white"
                     : "text-gray-500 hover:text-white"
                 }`}
               >
-                <Icon size={15} />
-                {name}
-
-                {activeTab === name && (
+                {tab}
+                {activeTab === tab && (
                   <motion.div
-                    layoutId="profile-tab"
-                    className="absolute bottom-0 left-3 right-3 h-[2px] bg-red-500"
+                    layoutId="player-tab"
+                    className="absolute bottom-0 left-0 right-0 h-[2px] bg-red-500"
                   />
                 )}
               </button>
@@ -1019,372 +579,349 @@ export default function PlayerDetails() {
           </div>
         </div>
 
-        <div className="min-h-[350px] border-x border-white/[0.08] bg-[#0c0e14] px-4 py-9 sm:px-7">
+        <div className="pt-9">
           <AnimatePresence mode="wait">
-
-            {/* OVERVIEW */}
-
             {activeTab === "Overview" && (
               <motion.div
                 key="overview"
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                className="grid gap-8 lg:grid-cols-[0.9fr_1.1fr]"
+                exit={{ opacity: 0, y: -8 }}
+                className="grid gap-8 lg:grid-cols-[0.85fr_1.15fr]"
               >
                 <div>
-                  <SectionTitle
-                    eyebrow="PLAYER DETAILS"
-                    title="Cricket Information"
-                    description="Player role and playing profile."
+                  <SectionHeading
+                    eyebrow="PLAYER INFORMATION"
+                    title="Cricket Profile"
+                    description="Playing details and personal cricket information."
                   />
 
-                  <div className="rounded-2xl border border-white/10 bg-[#12151d] px-6 py-2">
-                    <DetailRow label="Full Name" value={displayName} />
-                    <DetailRow label="Playing Role" value={role} />
-                    <DetailRow label="Playing Position" value={position} />
-                    <DetailRow label="Jersey Number" value={player.jersey} />
-                    <DetailRow label="Batting Style" value={player.battingStyle} />
-                    <DetailRow label="Bowling Style" value={player.bowlingStyle} />
-                    <DetailRow label="Team" value="Fearless Fighters XI" />
-                    <DetailRow
-                      label="Player Status"
-                      value={player.isActive ? "Active" : "Inactive"}
-                    />
-                  </div>
-
-                  <div className="mt-5 rounded-2xl border border-red-500/15 bg-red-500/[0.04] p-5">
-                    <div className="flex items-center gap-3">
-                      <div className="rounded-xl bg-red-500/10 p-3 text-red-400">
-                        <Swords size={20} />
-                      </div>
-
-                      <div>
-                        <p className="text-xs font-black text-white">
-                          PLAYER PROFILE
-                        </p>
-
-                        <p className="mt-1 text-[10px] text-gray-500">
-                          Official Fearless Fighters XI squad member
-                        </p>
-                      </div>
-                    </div>
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#11141c] px-5 sm:px-7">
+                    <StatLine label="Full Name" value={displayName} />
+                    <StatLine label="Playing Role" value={role} />
+                    <StatLine label="Playing Position" value={position} />
+                    <StatLine label="Jersey Number" value={`#${player.jersey || "—"}`} />
+                    <StatLine label="Batting Style" value={player.battingStyle} />
+                    <StatLine label="Bowling Style" value={player.bowlingStyle} />
+                    <StatLine label="Team" value="Fearless Fighters XI" />
                   </div>
                 </div>
 
                 <div>
-                  <SectionTitle
-                    eyebrow="MATCH HISTORY"
+                  <SectionHeading
+                    eyebrow="LATEST APPEARANCES"
                     title="Recent Matches"
-                    description="Latest match-by-match batting and bowling performance."
+                    description="Latest match-by-match performance."
+                    right={
+                      <span className="rounded-full border border-white/10 px-3 py-1.5 text-[10px] font-bold text-gray-400">
+                        {recentMatches.length} RECORDS
+                      </span>
+                    }
                   />
 
                   {recentMatches.length > 0 ? (
-                    <div className="space-y-4">
+                    <div className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#11141c]">
                       {recentMatches.map((match, index) => (
-                        <MatchCard
-                          key={match.matchId || index}
-                          match={match}
-                          index={index}
-                        />
+                        <motion.div
+                          key={match._id || index}
+                          initial={{ opacity: 0, x: 12 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: index * 0.06 }}
+                          className="border-b border-white/[0.07] p-5 last:border-0 sm:px-6"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                              <p className="text-[9px] font-black tracking-[2px] text-gray-500">
+                                MATCH {String(index + 1).padStart(2, "0")}
+                              </p>
+                              <h3 className="mt-1 text-base font-black text-white">
+                                vs {match.opponent || "Opponent"}
+                              </h3>
+                            </div>
+                            <span className="text-[10px] font-bold text-gray-500">
+                              {match.date || "Date not added"}
+                            </span>
+                          </div>
+
+                          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                            <div>
+                              <p className="text-[9px] font-bold text-gray-500">BATTING</p>
+                              <p className="mt-1 text-sm font-black text-white">
+                                {match.runs ?? 0}
+                                <span className="ml-1 text-[10px] font-medium text-gray-500">
+                                  ({match.balls ?? 0})
+                                </span>
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[9px] font-bold text-gray-500">BOWLING</p>
+                              <p className="mt-1 text-sm font-black text-white">
+                                {match.wickets ?? 0}/{match.bowlingRuns ?? 0}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[9px] font-bold text-gray-500">FORMAT</p>
+                              <p className="mt-1 text-sm font-bold text-gray-300">
+                                {match.format || "Match"}
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[9px] font-bold text-gray-500">STATUS</p>
+                              <p className="mt-1 text-sm font-bold text-red-400">
+                                {match.status || "Recorded"}
+                              </p>
+                            </div>
+                          </div>
+                        </motion.div>
                       ))}
                     </div>
                   ) : (
                     <EmptyRecord
                       title="No Match Records Yet"
-                      description="Is player ke match records scoring system mein save hone par yahan show honge."
+                      description="Is player ke LiveScore records me abhi koi match entry nahi mili."
                     />
                   )}
                 </div>
               </motion.div>
             )}
 
-            {/* BATTING */}
-
             {activeTab === "Batting" && (
               <motion.div
                 key="batting"
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="grid gap-7 lg:grid-cols-[0.7fr_1.3fr]"
               >
-                <SectionTitle
-                  eyebrow="BATTING PERFORMANCE"
-                  title="Batting Statistics"
-                  description="Player ke career ke actual batting records."
-                />
+                <div className="rounded-2xl border border-red-500/20 bg-gradient-to-br from-red-600/15 to-[#11141c] p-6 sm:p-8">
+                  <div className="flex items-center gap-2 text-red-400">
+                    <Target size={17} />
+                    <span className="text-[10px] font-black tracking-[2px]">
+                      BATTING SUMMARY
+                    </span>
+                  </div>
+
+                  {hasBattingData ? (
+                    <>
+                      <p className="mt-7 text-6xl font-black tracking-tight text-white sm:text-7xl">
+                        {runs}
+                      </p>
+                      <p className="mt-2 text-xs font-bold uppercase tracking-[2px] text-gray-400">
+                        Total Career Runs
+                      </p>
+
+                      <div className="mt-8 grid grid-cols-2 gap-5 border-t border-white/10 pt-6">
+                        <div>
+                          <p className="text-[9px] font-bold tracking-[1px] text-gray-500">
+                            AVERAGE
+                          </p>
+                          <p className="mt-2 text-2xl font-black text-white">
+                            {formatValue(average)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] font-bold tracking-[1px] text-gray-500">
+                            STRIKE RATE
+                          </p>
+                          <p className="mt-2 text-2xl font-black text-white">
+                            {formatValue(strikeRate)}
+                          </p>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="py-10">
+                      <p className="text-2xl font-black text-white">No innings</p>
+                      <p className="mt-2 text-sm text-gray-500">
+                        Batting records have not been added yet.
+                      </p>
+                    </div>
+                  )}
+                </div>
 
                 {hasBattingData ? (
-                  <>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                      {battingStats.map(([label, value], index) => (
-                        <MetricCard
-                          key={label}
-                          label={label}
-                          value={value}
-                          icon={index === 0 ? CalendarDays : Target}
-                          color={index % 2 === 0 ? "red" : "yellow"}
-                        />
-                      ))}
-                    </div>
-
-                    <div className="mt-8 grid gap-5 md:grid-cols-2">
-                      <div className="rounded-2xl border border-white/10 bg-[#12151d] p-6">
-                        <div className="flex items-center gap-3">
-                          <div className="rounded-xl bg-red-500/10 p-3 text-red-400">
-                            <Zap size={20} />
-                          </div>
-
-                          <div>
-                            <h3 className="font-black">
-                              Scoring Profile
-                            </h3>
-
-                            <p className="mt-1 text-[10px] text-gray-500">
-                              Boundary contribution
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="mt-6 grid grid-cols-2 gap-3">
-                          <div className="rounded-xl bg-white/[0.04] p-4">
-                            <p className="text-[10px] text-gray-500">
-                              FOURS
-                            </p>
-
-                            <p className="mt-2 text-3xl font-black text-white">
-                              {batting.fours ?? 0}
-                            </p>
-                          </div>
-
-                          <div className="rounded-xl bg-white/[0.04] p-4">
-                            <p className="text-[10px] text-gray-500">
-                              SIXES
-                            </p>
-
-                            <p className="mt-2 text-3xl font-black text-white">
-                              {batting.sixes ?? 0}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rounded-2xl border border-white/10 bg-[#12151d] p-6">
-                        <h3 className="font-black">
-                          Batting Profile
-                        </h3>
-
-                        <div className="mt-3">
-                          <DetailRow label="Batting Style" value={player.battingStyle} />
-                          <DetailRow label="Preferred Position" value={position} />
-                          <DetailRow label="Total Innings" value={batting.innings} />
-                          <DetailRow label="Balls Faced" value={batting.balls} />
-                          <DetailRow label="Not Outs" value={batting.notOuts} />
-                          <DetailRow label="Dismissals" value={batting.dismissals} />
-                        </div>
-                      </div>
-                    </div>
-                  </>
+                  <PerformanceTable
+                    title="Batting Statistics"
+                    subtitle="Detailed batting career figures"
+                    icon={BarChart3}
+                    rows={battingRows}
+                  />
                 ) : (
                   <EmptyRecord
                     title="Batting Records Not Added"
-                    description="Is player ka batting record abhi available nahi hai. Match scoring hone par yahan career statistics dikhenge."
-                    icon={Target}
+                    description="Batting innings, runs, highest score, average, strike rate, boundaries aur sixes ka actual record yahan show hoga."
                   />
                 )}
               </motion.div>
             )}
-
-            {/* BOWLING */}
 
             {activeTab === "Bowling" && (
               <motion.div
                 key="bowling"
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="grid gap-7 lg:grid-cols-[0.7fr_1.3fr]"
               >
-                <SectionTitle
-                  eyebrow="BOWLING PERFORMANCE"
-                  title="Bowling Statistics"
-                  description="Overs, wickets, economy and bowling figures."
-                />
+                <div className="rounded-2xl border border-blue-500/20 bg-gradient-to-br from-blue-600/15 to-[#11141c] p-6 sm:p-8">
+                  <div className="flex items-center gap-2 text-blue-400">
+                    <Crosshair size={17} />
+                    <span className="text-[10px] font-black tracking-[2px]">
+                      BOWLING SUMMARY
+                    </span>
+                  </div>
+
+                  {hasBowlingData ? (
+                    <>
+                      <p className="mt-7 text-6xl font-black tracking-tight text-white sm:text-7xl">
+                        {wickets}
+                      </p>
+                      <p className="mt-2 text-xs font-bold uppercase tracking-[2px] text-gray-400">
+                        Career Wickets
+                      </p>
+
+                      <div className="mt-8 grid grid-cols-2 gap-5 border-t border-white/10 pt-6">
+                        <div>
+                          <p className="text-[9px] font-bold tracking-[1px] text-gray-500">
+                            ECONOMY
+                          </p>
+                          <p className="mt-2 text-2xl font-black text-white">
+                            {formatValue(economy)}
+                          </p>
+                        </div>
+                        <div>
+                          <p className="text-[9px] font-bold tracking-[1px] text-gray-500">
+                            OVERS
+                          </p>
+                          <p className="mt-2 text-2xl font-black text-white">
+                            {formatValue(overs)}
+                          </p>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="py-10">
+                      <p className="text-2xl font-black text-white">No bowling</p>
+                      <p className="mt-2 text-sm text-gray-500">
+                        Bowling records have not been added yet.
+                      </p>
+                    </div>
+                  )}
+                </div>
 
                 {hasBowlingData ? (
-                  <>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                      {bowlingStats.map(([label, value]) => (
-                        <MetricCard
-                          key={label}
-                          label={label}
-                          value={value}
-                          icon={Crosshair}
-                          color="blue"
-                        />
-                      ))}
-                    </div>
-
-                    <div className="mt-8 rounded-2xl border border-white/10 bg-[#12151d] p-6">
-                      <h3 className="font-black">
-                        Bowling Profile
-                      </h3>
-
-                      <div className="mt-3">
-                        <DetailRow label="Bowling Style" value={player.bowlingStyle} />
-                        <DetailRow label="Total Innings" value={bowling.innings} />
-                        <DetailRow label="Total Overs" value={bowling.overs} />
-                        <DetailRow label="Legal Balls" value={bowling.legalBalls} />
-                        <DetailRow label="Total Wickets" value={bowling.wickets} />
-                        <DetailRow label="Runs Conceded" value={bowling.runsConceded} />
-                        <DetailRow label="Economy Rate" value={formatNumber(bowling.economy)} />
-                        <DetailRow label="Bowling Average" value={formatNumber(bowling.bowlingAverage)} />
-                      </div>
-                    </div>
-                  </>
+                  <PerformanceTable
+                    title="Bowling Statistics"
+                    subtitle="Detailed bowling career figures"
+                    icon={Crosshair}
+                    rows={bowlingRows}
+                  />
                 ) : (
                   <EmptyRecord
                     title="Bowling Records Not Added"
-                    description="Is player ne abhi bowling nahi ki hai ya bowling figures available nahi hain. Bowling hone par yahan stats show honge."
-                    icon={Crosshair}
+                    description="Overs, wickets, economy rate, bowling average aur best bowling figures ka actual record yahan show hoga."
                   />
                 )}
               </motion.div>
             )}
-
-            {/* FIELDING */}
 
             {activeTab === "Fielding" && (
               <motion.div
                 key="fielding"
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                className="grid gap-7 lg:grid-cols-[0.7fr_1.3fr]"
               >
-                <SectionTitle
-                  eyebrow="FIELDING PERFORMANCE"
-                  title="Fielding Statistics"
-                  description="Catches, run-outs and wicketkeeping records."
-                />
+                <div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-600/15 to-[#11141c] p-6 sm:p-8">
+                  <div className="flex items-center gap-2 text-emerald-400">
+                    <Shield size={17} />
+                    <span className="text-[10px] font-black tracking-[2px]">
+                      FIELDING PROFILE
+                    </span>
+                  </div>
+                  <p className="mt-7 text-3xl font-black text-white">
+                    {hasFieldingData ? "TRACKED" : "NOT TRACKED"}
+                  </p>
+                  <p className="mt-2 text-xs text-gray-400">
+                    Fielding performance records
+                  </p>
+                </div>
 
                 {hasFieldingData ? (
-                  <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                    {[
-                      ["Catches", fielding.catches],
-                      ["Run Outs", fielding.runOuts],
-                      ["Stumpings", fielding.stumpings],
-                    ].map(([label, value]) => (
-                      <MetricCard
-                        key={label}
-                        label={label}
-                        value={value ?? 0}
-                        icon={Shield}
-                        color="green"
-                      />
-                    ))}
-                  </div>
+                  <PerformanceTable
+                    title="Fielding Statistics"
+                    subtitle="Catches, run-outs and wicketkeeping records"
+                    icon={Shield}
+                    rows={fieldingRows}
+                  />
                 ) : (
                   <EmptyRecord
-                    title="Fielding Tracking Not Available"
-                    description={
-                      fielding.message ||
-                      "Current scoring system fielder aur catcher ki identity save nahi karta. Isliye catches, run-outs aur stumpings ke verified career records abhi available nahi hain."
-                    }
-                    icon={Shield}
+                    title="Fielding Records Not Added"
+                    description="Catches, run-outs aur stumpings ka actual record yahan show hoga."
                   />
                 )}
-
-                <div className="mt-6 rounded-2xl border border-yellow-500/15 bg-yellow-500/[0.04] p-5">
-                  <div className="flex items-start gap-3">
-                    <AlertCircle
-                      size={19}
-                      className="mt-0.5 shrink-0 text-yellow-400"
-                    />
-
-                    <div>
-                      <h3 className="text-sm font-black text-yellow-300">
-                        Fielding Data Note
-                      </h3>
-
-                      <p className="mt-2 text-xs leading-6 text-gray-400">
-                        Fielding statistics tabhi accurate dikhenge jab scoring
-                        ke waqt fielder/catcher ka player record bhi save kiya
-                        jayega. Abhi koi estimated ya fake number display nahi
-                        kiya ja raha hai.
-                      </p>
-                    </div>
-                  </div>
-                </div>
               </motion.div>
             )}
-
           </AnimatePresence>
         </div>
       </section>
 
-      {/* ==================================
-          ACHIEVEMENTS
-      ================================== */}
-
-      <section className="mx-auto max-w-7xl px-5 py-14">
-        <SectionTitle
+      {/* Achievements */}
+      <section className="relative mx-auto max-w-7xl px-5 pb-16">
+        <SectionHeading
           eyebrow="PLAYER HONOURS"
           title="Achievements & Awards"
-          description="Tournament awards and player achievements."
+          description="Tournament awards, milestones and player achievements."
         />
 
         {achievements.length > 0 ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="overflow-hidden rounded-2xl border border-yellow-500/15 bg-[#11141c]">
             {achievements.map((achievement, index) => (
               <motion.div
                 key={achievement._id || index}
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 12 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ delay: index * 0.08 }}
-                whileHover={{ y: -5 }}
-                className="rounded-2xl border border-yellow-500/15 bg-gradient-to-br from-[#1c1913] to-[#12151d] p-6"
+                className="flex items-center gap-4 border-b border-white/[0.07] p-5 last:border-0 sm:px-7"
               >
-                <Medal
-                  className="text-yellow-500"
-                  size={28}
-                />
-
-                <h3 className="mt-5 font-black text-white">
-                  {achievement.title || achievement}
-                </h3>
-
-                {achievement.description && (
-                  <p className="mt-2 text-xs leading-6 text-gray-500">
-                    {achievement.description}
-                  </p>
-                )}
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-yellow-500/10 text-yellow-400">
+                  <Medal size={22} />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h3 className="font-black text-white">
+                    {achievement.title || achievement}
+                  </h3>
+                  {achievement.description && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      {achievement.description}
+                    </p>
+                  )}
+                </div>
+                <Award size={19} className="shrink-0 text-yellow-500/60" />
               </motion.div>
             ))}
           </div>
         ) : (
           <EmptyRecord
             title="No Achievements Added"
-            description="Man of the Match awards, tournament trophies aur player achievements ka record abhi add nahi hua hai."
-            icon={Award}
+            description="Player ke Man of the Match awards, tournament trophies aur milestones yahan display honge."
           />
         )}
       </section>
 
-      {/* ==================================
-          TEAM FOOTER
-      ================================== */}
+      {/* Bottom Banner */}
+      <section className="relative overflow-hidden border-t border-white/10 bg-[#10131b]">
+        <div className="pointer-events-none absolute -right-20 -top-32 h-72 w-72 rounded-full bg-red-600/10 blur-[100px]" />
 
-      <section className="border-t border-white/10 bg-[#10131b]">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-7 px-5 py-12 text-center md:flex-row md:text-left">
+        <div className="relative mx-auto flex max-w-7xl flex-col items-center justify-between gap-7 px-5 py-12 text-center md:flex-row md:text-left">
           <div>
             <p className="text-[10px] font-black tracking-[3px] text-red-500">
               ONE TEAM. ONE DREAM.
             </p>
-
             <h2 className="mt-3 text-2xl font-black sm:text-3xl">
               PLAY FEARLESS. FIGHT TILL THE END.
             </h2>
-
             <p className="mt-2 text-sm text-gray-500">
               Fearless Fighters XI — Our pride, our passion.
             </p>
@@ -1399,7 +936,6 @@ export default function PlayerDetails() {
           </Link>
         </div>
       </section>
-
     </main>
   );
 }

@@ -7,6 +7,7 @@ import AdminProtectedRoute from "./components/AdminProtectedRoute";
 
 // Pages
 import Home from "./pages/Home";
+import JoinOurTeam from "./pages/JoinOurTeam";
 import Players from "./pages/Players";
 import PlayerDetails from "./pages/PlayerDetails";
 import ComingSoon from "./pages/ComingSoon";
@@ -134,16 +135,8 @@ function App() {
         {/* PLAYER LOGIN */}
         <Route path="/login" element={<AdminLogin />} />
 
-        {/* REGISTER */}
-        <Route
-          path="/register"
-          element={
-            <ComingSoon
-              title="Join Our Team"
-              subtitle="Register to join our team."
-            />
-          }
-        />
+        {/* Join Team */}
+       <Route path="/join-our-team" element={<JoinOurTeam />} />
 
         {/* ADMIN LOGIN */}
         <Route path="/admin/login" element={<AdminLogin />} />
